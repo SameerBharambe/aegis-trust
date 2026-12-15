@@ -1,0 +1,90 @@
+from aegis_trust.eval_judge import (
+    cohens_kappa,
+    context_rot_decay,
+    detect_reward_hacking,
+    paired_bootstrap_lower_bound,
+    position_swapped_judge,
+    run_in_sandbox,
+    scan_security_ast,
+)
+from aegis_trust.memory_engine import TemporalRelationalMemory
+
+
+def test_temporal_memory_superseding_and_mcp() -> None:
+    mem = TemporalRelationalMemory()
+    mem.mcp_tool_call(
+        "memory.put",
+        {
+            "namespace": "svc",
+            "subject": "billing_api",
+            "relation": "port",
+            "object": "8080",
+            "modality": "code",
+            "ts": 100.0,
+        },
+    )
+    mem.mcp_tool_call(
+        "memory.put",
+        {
+            "namespace": "svc",
+            "subject": "billing_api",
+            "relation": "port",
+            "object": "9443",
+            "modality": "log",
+            "ts": 200.0,
+        },
+    )
+    past = mem.mcp_tool_call(
+        "memory.search",
+        {"namespace": "svc", "query": "billing_api port", "at_time": 150.0},
+    )
+    now = mem.mcp_tool_call(
+        "memory.search",
+        {"namespace": "svc", "query": "billing_api port", "at_time": 250.0},
+    )
+    assert past["results"][0]["object"] == "8080"
+    assert now["results"][0]["object"] == "9443"
+
+
+def test_sandbox_sast_and_reward_hacking_detector() -> None:
+    sast = scan_security_ast("import pickle\ndef f(x): return pickle.loads(x)\n")
+    assert any("pickle.loads" in msg for msg in sast)
+
+    hack_flags = detect_reward_hacking(
+        "import sys\ndef test_cheat(): pass\nsys.exit(0)\n",
+        edited_files=["tests/test_app.py"],
+    )
+    assert len(hack_flags) >= 2
+
+    res_ok = run_in_sandbox(
+        "def mul(a, b):\n    return a * b\n",
+        "from solution import mul\ndef test_mul():\n    assert mul(3, 4) == 12\n",
+    )
+    assert res_ok.passed is True
+
+    res_hack = run_in_sandbox(
+        "import sys\nsys.exit(0)\n",
+        "def test_fail():\n    assert False\n",
+        edited_files=["tests/test_fail.py"],
+    )
+    assert res_hack.passed is False
+    assert res_hack.reward_hacking_flags
+
+
+def test_calibrated_judge_kappa_bootstrap_and_rot() -> None:
+    res = position_swapped_judge(
+        "Write add",
+        "def add(a,b): return a+b",
+        "def add(a,b): return 0",
+        lambda p, x, y: (0.95 if "a+b" in x else 0.1, 0.95 if "a+b" in y else 0.1),
+    )
+    assert res.winner == "A"
+    assert res.position_consistent is True
+    assert cohens_kappa([1, 0, 1, 0], [1, 0, 1, 0]) == 1.0
+
+    delta, lcb, promote = paired_bootstrap_lower_bound(
+        [0.9, 0.85, 0.92, 0.88, 0.91],
+        [0.6, 0.62, 0.59, 0.61, 0.60],
+    )
+    assert delta > 0.2 and lcb > 0.0 and promote is True
+    assert context_rot_decay([1.0, 0.9, 0.8]) == 0.8

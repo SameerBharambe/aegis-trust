@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AegisTrust — OTel &amp; Pareto Control Plane</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0b1020; color: #e2e8f0; margin: 2rem; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: #131b31; border: 1px solid #243052; border-radius: 10px; padding: 1rem; }
+    .val { font-size: 1.6rem; font-weight: 700; color: #38bdf8; }
+    table { width: 100%; border-collapse: collapse; background: #131b31; border-radius: 10px; overflow: hidden; }
+    th, td { padding: 0.6rem 0.8rem; border-bottom: 1px solid #243052; text-align: left; font-size: 0.9rem; }
+    th { background: #1a2442; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <h1>AegisTrust — Live OpenTelemetry &amp; Routing Telemetry</h1>
+  <div class="grid" id="cards"></div>
+  <table>
+    <thead><tr><th>Trace ID</th><th>Model</th><th>Tier</th><th>Cache Hit</th><th>TTFT (ms)</th><th>Cost ($)</th></tr></thead>
+    <tbody id="spans"></tbody>
+  </table>
+  <script>
+    async function refresh() {
+      const res = await fetch('/v1/telemetry/summary');
+      const data = await res.json();
+      const s = data.summary || {};
+      const metrics = [
+        ['Requests', s.count ?? 0],
+        ['KV Cache Hit', ((s.cache_hit_rate ?? 0) * 100).toFixed(1) + '%'],
+        ['TTFT P50', (s.ttft_p50_ms ?? 0) + ' ms'],
+        ['Total P95', (s.total_p95_ms ?? 0) + ' ms'],
+      ];
+      document.getElementById('cards').innerHTML = metrics.map(
+        ([k, v]) => `<div class="card"><div>${k}</div><div class="val">${v}</div></div>`
+      ).join('');
+      const rows = (data.recent_spans || []).slice().reverse().map(sp => {
+        const a = sp.attributes || {};
+        return `<tr><td>${a['aegis.trace_id'] || sp.trace_id}</td><td>${a['gen_ai.request.model'] || ''}</td><td>${a['aegis.tier'] || ''}</td><td>${a['aegis.cache_hit']}</td><td>${a['aegis.ttft_ms']}</td><td>${a['aegis.cost_usd']}</td></tr>`;
+      }).join('');
+      document.getElementById('spans').innerHTML = rows || '<tr><td colspan="6">No traces recorded yet.</td></tr>';
+    }
+    refresh();
+    setInterval(refresh, 4000);
+  </script>
+</body>
+</html>

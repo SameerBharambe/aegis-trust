@@ -1,0 +1,21 @@
+name: AegisTrust CI & DevSecOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv python install 3.12
+      - run: uv venv --python 3.12 && uv pip install -e ".[dev]"
+      - name: Run unit & contract tests
+        run: uv run pytest -v
+      - name: Shift-Left SAST (Bandit)
+        run: uv run bandit -r src/ -ll
+      - name: Run reproducible benchmark
+        run: uv run python benchmarks/run_bench.py
