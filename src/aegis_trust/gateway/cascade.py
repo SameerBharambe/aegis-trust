@@ -38,8 +38,15 @@ class InferenceBackend(Protocol):
     ) -> ModelResponse: ...
 
 
+def _chat_completions_url(endpoint: str) -> str:
+    cleaned = endpoint.rstrip("/")
+    if cleaned.endswith("/v1") or cleaned.endswith("/openai"):
+        return f"{cleaned}/chat/completions"
+    return f"{cleaned}/v1/chat/completions"
+
+
 class OpenAICompatibleBackend:
-    """Calls any vLLM, SGLang, Ollama, Baseten Truss, or OpenAI-compatible /v1/chat/completions."""
+    """Calls any vLLM, SGLang, Ollama, Baseten Truss, or OpenAI-compatible /chat/completions."""
 
     def __init__(self, api_key: str = "", timeout_sec: float = 30.0) -> None:
         self.api_key = api_key
@@ -53,7 +60,7 @@ class OpenAICompatibleBackend:
         cache_hit: bool,
         schema_json: dict[str, Any] | None = None,
     ) -> ModelResponse:
-        url = f"{endpoint.rstrip('/')}/v1/chat/completions"
+        url = _chat_completions_url(endpoint)
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -323,3 +330,22 @@ class SpeculativeCascadeExecutor:
             schema_valid=t_valid,
             estimated_cost_usd=round(s_cost + t_cost, 8),
         )
+
+
+def calibrate_escalation_threshold(
+    confidences: list[float],
+    correct_flags: list[bool],
+    max_risk: float = 0.05,
+) -> float:
+    """Finds the lowest student confidence threshold achieving empirical selective risk <= max_risk."""
+    if len(confidences) != len(correct_flags) or not confidences:
+        raise ValueError("confidences and correct_flags must be non-empty and equal length")
+    candidates = sorted(set(confidences))
+    for tau in candidates:
+        kept = [ok for conf, ok in zip(confidences, correct_flags, strict=True) if conf >= tau]
+        if not kept:
+            continue
+        risk = 1.0 - (sum(kept) / len(kept))
+        if risk <= max_risk:
+            return round(float(tau), 4)
+    return 1.0

@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from aegis_trust.continual_rl import ContinualFlywheel, FlywheelRecord
 from aegis_trust.eval_judge import (
+    RubricHeuristicJudge,
     cohens_kappa,
     context_rot_decay,
     position_swapped_judge,
@@ -22,7 +23,7 @@ from aegis_trust.gateway import (
     TraceEvent,
     WorkerState,
 )
-from aegis_trust.memory_engine import TemporalRelationalMemory
+from aegis_trust.memory_engine import HybridRAGPipeline, TemporalRelationalMemory
 
 SHARED_SYSTEM_PREFIX = (
     "You are an autonomous Python security & systems coding agent. "
@@ -86,19 +87,35 @@ def main() -> None:
         edited_files=["tests/test_solution.py"],
     )
 
-    # Verify Temporal Memory superseding.
+    # Verify Temporal Memory + Hybrid RAG (BM25 + Dense + RRF).
     mem = TemporalRelationalMemory()
     mem.ingest_fact("repo", "auth_service", "uses_port", "8080", modality="code", ts=100.0)
     mem.ingest_fact("repo", "auth_service", "uses_port", "9443", modality="code", ts=200.0)
     old_hits = mem.query("repo", "auth_service uses_port", at_time=150.0)
     new_hits = mem.query("repo", "auth_service uses_port", at_time=250.0)
 
-    # Verify Calibrated Judge + Promotion Gate.
+    rag = HybridRAGPipeline()
+    rag.ingest_document(
+        "repo", "gateway_runbook", "Sticky radix trie KV cache runs on TLS 9443.", ts=200.0
+    )
+    rag.ingest_document(
+        "repo", "sandbox_runbook", "Isolated subprocess sandbox enforces AST security.", ts=200.0
+    )
+    rag_hits = rag.retrieve("repo", "radix KV cache TLS", top_k=2, at_time=250.0)
+    rag_eval = rag.evaluate_retrieval(
+        retrieved_doc_ids=[[h.doc_id for h in rag_hits]],
+        relevant_doc_ids=[{"gateway_runbook"}],
+        answers=["Sticky radix trie KV cache runs on TLS 9443."],
+        hits_per_query=[rag_hits],
+    )
+
+    # Verify Calibrated Rubric LLM-as-a-Judge + Promotion Gate.
+    rubric_judge = RubricHeuristicJudge()
     judge_res = position_swapped_judge(
         "Fix bug",
         "def f(x):\n    return x + 1\n",
         "def f(x):\n    return None\n",
-        lambda p, a, b: (0.9 if "x + 1" in a else 0.2, 0.9 if "x + 1" in b else 0.2),
+        rubric_judge.score_pair,
     )
     kappa = cohens_kappa([1, 1, 0, 1, 0, 0, 1, 0], [1, 1, 0, 1, 0, 1, 1, 0])
     rot = context_rot_decay([0.92, 0.89, 0.85, 0.81])
@@ -130,6 +147,9 @@ def main() -> None:
         f"Sandbox Clean/Hack      : clean_passed={clean_sbx.passed} | hack_blocked={not hack_sbx.passed} ({hack_sbx.reward_hacking_flags})"
     )
     print(f"Temporal Memory         : t=150->{old_hits[0][0].obj} | t=250->{new_hits[0][0].obj}")
+    print(
+        f"Hybrid RAG (BM25+Dense) : Recall@2={rag_eval.recall_at_k} | MRR={rag_eval.mrr} | Faithfulness={rag_eval.faithfulness}"
+    )
     print(
         f"Judge / Eval Metrics    : winner={judge_res.winner} (consistent={judge_res.position_consistent}) | kappa={kappa} | context_rot_retention={rot}"
     )

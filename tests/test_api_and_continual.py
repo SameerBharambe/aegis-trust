@@ -70,6 +70,51 @@ def test_fastapi_control_plane_end_to_end() -> None:
     assert dash.status_code == 200
     assert "AegisTrust" in dash.text
 
+    ing = client.post(
+        "/v1/rag/ingest",
+        json={
+            "namespace": "docs",
+            "doc_id": "gateway-architecture",
+            "text": "Paged KV cache routing preserves shared system prefixes across multi-turn chats.",
+        },
+    )
+    assert ing.status_code == 200 and ing.json()["chunks_indexed"] == 1
+
+    q = client.post(
+        "/v1/rag/query",
+        json={"namespace": "docs", "query": "shared system prefixes KV cache", "top_k": 2},
+    )
+    assert q.status_code == 200
+    assert q.json()["hits"][0]["doc_id"] == "gateway-architecture"
+
+    j = client.post(
+        "/v1/eval/judge",
+        json={
+            "prompt": "Implement safe handler",
+            "candidate_a": "def handle(x):\n    return x\n",
+            "candidate_b": "import pickle\npickle.loads(b'')",
+        },
+    )
+    assert j.status_code == 200
+    assert j.json()["winner"] == "A" and j.json()["position_consistent"] is True
+
+    stream_res = client.post(
+        "/v1/inference/stream",
+        json={
+            "role": "developer",
+            "prompt": "Write safe JSON helper",
+            "requested_tools": ["propose_patch"],
+        },
+    )
+    assert stream_res.status_code == 200
+    assert "text/event-stream" in stream_res.headers["content-type"]
+    assert '"event": "first_token"' in stream_res.text and '"event": "done"' in stream_res.text
+
+    prom = client.get("/metrics")
+    assert prom.status_code == 200
+    assert "aegis_ttft_seconds_bucket" in prom.text
+    assert "aegis_requests_total" in prom.text
+
 
 def test_continual_flywheel_export_and_promotion_gate(tmp_path: Path) -> None:
     fw = ContinualFlywheel()

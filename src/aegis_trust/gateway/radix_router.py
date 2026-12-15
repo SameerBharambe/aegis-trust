@@ -87,11 +87,7 @@ class RadixPrefixRouter:
         deepest_with_affinity: tuple[_RadixNode, int] | None = None
 
         for idx, chunk in enumerate(chunks):
-            matched_child = None
-            for child in node.children.values():
-                if child.edge_label == chunk:
-                    matched_child = child
-                    break
+            matched_child = node.children.get(chunk)
             if matched_child is None:
                 break
             node = matched_child

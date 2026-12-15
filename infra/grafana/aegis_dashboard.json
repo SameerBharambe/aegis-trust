@@ -1,0 +1,63 @@
+{
+  "title": "AegisTrust Inference Gateway & Trust Control Plane",
+  "schemaVersion": 39,
+  "tags": ["llm", "inference", "opentelemetry", "prometheus"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "TTFT P50 / P95 (s) by Cache Hit",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(aegis_ttft_seconds_bucket[5m])) by (le, cache_hit))",
+          "legendFormat": "P50 hit={{cache_hit}}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(aegis_ttft_seconds_bucket[5m])) by (le, cache_hit))",
+          "legendFormat": "P95 hit={{cache_hit}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Inter-Token Latency TPOT P50 / P99 (s)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(aegis_tpot_seconds_bucket[5m])) by (le, tier))",
+          "legendFormat": "P50 {{tier}}"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(aegis_tpot_seconds_bucket[5m])) by (le, tier))",
+          "legendFormat": "P99 {{tier}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "KV Prefix Cache Hit Rate & Teacher Escalation Rate",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "sum(rate(aegis_requests_total{cache_hit=\"true\"}[5m])) / clamp_min(sum(rate(aegis_requests_total[5m])), 1e-9)",
+          "legendFormat": "KV Hit Rate"
+        },
+        {
+          "expr": "sum(rate(aegis_requests_total{escalated=\"true\"}[5m])) / clamp_min(sum(rate(aegis_requests_total[5m])), 1e-9)",
+          "legendFormat": "Escalation Rate"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Active Worker Queue Depth (Q_max Shedding)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "aegis_worker_queue_depth",
+          "legendFormat": "{{worker_id}} ({{tier}})"
+        }
+      ]
+    }
+  ]
+}

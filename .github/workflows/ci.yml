@@ -18,8 +18,8 @@ jobs:
     name: Lint, Format & SAST
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
       - run: uv venv --python 3.12 && uv pip install -e ".[dev]"
       - name: Ruff lint check
@@ -34,20 +34,22 @@ jobs:
     needs: lint-and-sast
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
       - run: uv venv --python 3.12 && uv pip install -e ".[dev]"
       - name: Pytest suite with coverage
         run: uv run pytest -v --cov=aegis_trust --cov-report=term-missing
       - name: Reproducible gateway benchmark
         run: uv run python benchmarks/run_bench.py
+      - name: Hybrid RAG ablation benchmark
+        run: uv run python benchmarks/run_rag_ablation.py
 
   container-smoke:
     name: Non-Root Container Build
     needs: lint-and-sast
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build production Docker image
         run: docker build -t aegis-trust:ci .

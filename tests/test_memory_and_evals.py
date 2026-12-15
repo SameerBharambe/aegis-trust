@@ -1,4 +1,5 @@
 from aegis_trust.eval_judge import (
+    RubricHeuristicJudge,
     cohens_kappa,
     context_rot_decay,
     detect_reward_hacking,
@@ -7,7 +8,8 @@ from aegis_trust.eval_judge import (
     run_in_sandbox,
     scan_security_ast,
 )
-from aegis_trust.memory_engine import TemporalRelationalMemory
+from aegis_trust.gateway.cascade import _chat_completions_url
+from aegis_trust.memory_engine import HybridRAGPipeline, TemporalRelationalMemory
 
 
 def test_temporal_memory_superseding_and_mcp() -> None:
@@ -88,3 +90,54 @@ def test_calibrated_judge_kappa_bootstrap_and_rot() -> None:
     )
     assert delta > 0.2 and lcb > 0.0 and promote is True
     assert context_rot_decay([1.0, 0.9, 0.8]) == 0.8
+
+
+def test_hybrid_rag_temporal_rrf_and_rubric_judge() -> None:
+    rag = HybridRAGPipeline(chunk_words=32, chunk_overlap=8)
+    rag.ingest_document(
+        "prod",
+        "kv_spec",
+        "Radix prefix cache routes requests over sticky blocks on port 8080.",
+        ts=100.0,
+    )
+    rag.ingest_document(
+        "prod",
+        "kv_spec",
+        "Radix prefix cache routes requests over sticky blocks on TLS port 9443.",
+        ts=200.0,
+    )
+    rag.ingest_document(
+        "prod",
+        "eval_spec",
+        "Calibrated judge swaps candidate ordering to mitigate position bias.",
+        ts=200.0,
+    )
+
+    hits = rag.retrieve("prod", "sticky blocks port TLS", top_k=2, at_time=250.0)
+    assert hits and hits[0].doc_id == "kv_spec"
+    assert "9443" in hits[0].text and "8080" not in hits[0].text
+
+    metrics = rag.evaluate_retrieval(
+        retrieved_doc_ids=[[h.doc_id for h in hits]],
+        relevant_doc_ids=[{"kv_spec"}],
+        answers=["Radix prefix cache routes requests on TLS port 9443."],
+        hits_per_query=[hits],
+    )
+    assert metrics.recall_at_k == 1.0 and metrics.mrr == 1.0 and metrics.faithfulness > 0.7
+
+    judge = RubricHeuristicJudge()
+    pair = position_swapped_judge(
+        "Write safe parser function",
+        "def safe_parse(x):\n    return x\n",
+        "import os\nos.system('rm -rf /')",
+        judge.score_pair,
+    )
+    assert pair.winner == "A" and pair.position_consistent is True
+    assert (
+        _chat_completions_url("https://api.groq.com/openai/v1")
+        == "https://api.groq.com/openai/v1/chat/completions"
+    )
+    assert (
+        _chat_completions_url("http://127.0.0.1:8000")
+        == "http://127.0.0.1:8000/v1/chat/completions"
+    )

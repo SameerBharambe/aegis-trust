@@ -12,6 +12,7 @@ from aegis_trust.gateway import (
     WorkerState,
     validate_constrained_output,
 )
+from aegis_trust.gateway.cascade import calibrate_escalation_threshold
 from aegis_trust.trust_guard import ProvenanceSigner, TrustPolicyGuard
 
 
@@ -107,3 +108,10 @@ def test_trust_policy_and_c2pa_provenance() -> None:
     manifest = signer.sign("def ok(): return 1", model="qwen", trace_id="tr-1")
     assert signer.verify("def ok(): return 1", manifest) is True
     assert signer.verify("def ok(): return 2", manifest) is False
+
+    tau = calibrate_escalation_threshold(
+        confidences=[0.40, 0.55, 0.72, 0.85, 0.91, 0.95],
+        correct_flags=[False, False, True, True, True, True],
+        max_risk=0.05,
+    )
+    assert abs(tau - 0.72) < 1e-6
