@@ -1,7 +1,7 @@
 # AegisTrust: Prefix-Aware LLM Routing, Temporal Hybrid RAG, and Calibration-Gated Alignment
 
 **Author:** Sameer Satish Bharambe  
-**License:** MIT  
+**License:** All Rights Reserved (Source-Available Evaluation Only)  
 **Source & Benchmarks:** [`src/aegis_trust/`](../src/aegis_trust/) · [`benchmarks/`](../benchmarks/) · [`LaTeX Source (paper.tex)`](paper.tex)
 
 ---

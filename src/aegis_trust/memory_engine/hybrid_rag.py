@@ -56,6 +56,65 @@ class HashedDenseEmbedder:
         return vec / norm if norm > 1e-12 else vec
 
 
+class TfidfSvdEmbedder:
+    """Corpus-fit Latent Semantic Analysis (TF-IDF + truncated SVD) dense embedder."""
+
+    def __init__(self, dim: int = 32) -> None:
+        self.dim = max(2, dim)
+        self._vocab: dict[str, int] = {}
+        self._idf: np.ndarray | None = None
+        self._proj: np.ndarray | None = None
+
+    def fit(self, documents: Sequence[str]) -> TfidfSvdEmbedder:
+        tokenized = [_tokenize(doc) for doc in documents]
+        vocab: dict[str, int] = {}
+        df: Counter[str] = Counter()
+        for toks in tokenized:
+            for tok in set(toks):
+                if tok not in vocab:
+                    vocab[tok] = len(vocab)
+                df[tok] += 1
+        if not vocab:
+            self._vocab = {}
+            return self
+
+        n_docs = len(tokenized)
+        n_terms = len(vocab)
+        idf = np.array(
+            [math.log((1.0 + n_docs) / (1.0 + df[t])) + 1.0 for t in vocab],
+            dtype=np.float64,
+        )
+        mat = np.zeros((n_docs, n_terms), dtype=np.float64)
+        for row_idx, toks in enumerate(tokenized):
+            counts = Counter(toks)
+            for tok, cnt in counts.items():
+                col = vocab[tok]
+                mat[row_idx, col] = (1.0 + math.log(cnt)) * idf[col]
+
+        # SVD on term-document transpose yields semantic basis vectors in R^(n_terms x k).
+        _, _, vt = np.linalg.svd(mat, full_matrices=False)
+        k = min(self.dim, vt.shape[0])
+        self._vocab = vocab
+        self._idf = idf
+        self._proj = vt[:k].T  # (n_terms, k)
+        return self
+
+    def embed(self, text: str) -> np.ndarray:
+        if not self._vocab or self._idf is None or self._proj is None:
+            return np.zeros(self.dim, dtype=np.float64)
+        vec = np.zeros(len(self._vocab), dtype=np.float64)
+        counts = Counter(_tokenize(text))
+        for tok, cnt in counts.items():
+            idx = self._vocab.get(tok)
+            if idx is not None:
+                vec[idx] = (1.0 + math.log(cnt)) * self._idf[idx]
+        dense = vec @ self._proj
+        if len(dense) < self.dim:
+            dense = np.pad(dense, (0, self.dim - len(dense)))
+        norm = float(np.linalg.norm(dense))
+        return dense / norm if norm > 1e-12 else dense
+
+
 @dataclass
 class RAGChunk:
     doc_id: str

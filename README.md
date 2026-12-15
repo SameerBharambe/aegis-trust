@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/SameerBharambe/aegis-trust/actions/workflows/ci.yml/badge.svg)](https://github.com/SameerBharambe/aegis-trust/actions/workflows/ci.yml)
 [![Interactive Architecture](https://img.shields.io/badge/GitDiagram-Interactive_Map-38BDF8.svg)](https://gitdiagram.com/SameerBharambe/aegis-trust)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/pytest-11%20passed-brightgreen.svg)](tests/)
+[![License: Evaluation Only](https://img.shields.io/badge/License-All_Rights_Reserved_(Eval_Only)-red.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/pytest-12%20passed-brightgreen.svg)](tests/)
 [![Security: Bandit](https://img.shields.io/badge/security-bandit%200%20issues-brightgreen.svg)](.github/workflows/ci.yml)
 
 **Faster, cheaper, verifiable AI inference.** Cuts repeat wait time nearly in half, lowers LLM compute cost by 67%, blocks stale knowledge and unsafe generated code, and prevents fine-tuned models from forgetting old skills.
@@ -62,10 +62,10 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Ingress Trust** | [`src/aegis_trust/trust_guard/`](src/aegis_trust/trust_guard/) | `TrustPolicyGuard`, `ProvenanceSigner` | Redacts PII/API keys before routing; signs SHA-256 HMAC manifests |
 | **Prefix Gateway** | [`src/aegis_trust/gateway/`](src/aegis_trust/gateway/) | `RadixPrefixRouter`, `SpeculativeCascadeExecutor` | Block size $B=8$ prefix trie; sheds to least-loaded worker at $q \ge Q_{\max}$ |
-| **Observability & API** | [`gateway/telemetry.py`](src/aegis_trust/gateway/telemetry.py), [`app.py`](src/aegis_trust/app.py) | `GET /metrics`, `POST /v1/inference/stream` | Isolated Prometheus histograms (`ttft`, `tpot`, `e2e`) + real SSE delta events |
-| **Temporal Hybrid RAG** | [`src/aegis_trust/memory_engine/`](src/aegis_trust/memory_engine/) | `HybridRAGPipeline`, `TemporalRelationalMemory` | Filters $[t_{\text{from}}, t_{\text{to}})$ strictly; fuses BM25 + 512-D vectors via RRF ($k=60$) |
+| **Inference & Persistence** | [`gateway/telemetry.py`](src/aegis_trust/gateway/telemetry.py), [`gateway/ledger.py`](src/aegis_trust/gateway/ledger.py), [`app.py`](src/aegis_trust/app.py) | `GET /metrics`, `POST /v1/inference/stream`, `SQLiteTraceLedger` | Prometheus TTFT/TPOT histograms, SSE deltas, SQLite WAL trace durability across restarts |
+| **Temporal Hybrid RAG** | [`src/aegis_trust/memory_engine/`](src/aegis_trust/memory_engine/) | `HybridRAGPipeline`, `TfidfSvdEmbedder`, `TemporalRelationalMemory` | Filters $[t_{\text{from}}, t_{\text{to}})$ strictly; BM25 + Hashed/SVD semantic cosine via RRF ($k=60$) |
 | **Sandboxed Eval & Judge** | [`src/aegis_trust/eval_judge/`](src/aegis_trust/eval_judge/) | `run_in_sandbox`, `position_swapped_judge` | AST scan (`eval`/`exec`/`subprocess`), anti-tamper guard, `(A,B)`/`(B,A)` judge swap |
-| **Alignment Flywheel** | [`src/aegis_trust/continual_rl/`](src/aegis_trust/continual_rl/) | `ContinualFlywheel` | 90% paired-bootstrap `lcb > 0` required on **both** target gain and anchor tasks |
+| **Alignment Flywheel** | [`src/aegis_trust/continual_rl/`](src/aegis_trust/continual_rl/) | `ContinualFlywheel`, `train_align.py` | 90% paired-bootstrap gate + TRL `SFT`/`DPO`/`KTO`/`RLOO`/`GRPO`/distillation configs |
 
 ---
 
@@ -74,6 +74,7 @@ flowchart LR
 - **Serving vs Cost Tradeoff (Selective Cascade):** Instead of routing every query to a 70B teacher model, `SpeculativeCascadeExecutor` routes boilerplate/familiar prefixes to an 8B student worker, checks Pydantic schema validity (`validate_constrained_output`), and applies risk-controlled thresholding (`calibrate_escalation_threshold`) to escalate uncertain outputs cleanly.
 - **Hybrid Retrieval Design:** Keyword search (`BM25`) catches exact error codes, config flags (`--max-queue=16`), and ports (`9443`), while subword dense vectors catch wording shifts (`"isolating"` vs `"isolated"`). Fusing only positive matches via RRF (`k=60`) outperforms either retriever alone (`MRR@5 = 0.8833`).
 - **Evaluation Bias & Failure Modes:** Prompt-only LLM judges reward verbosity and first-position order. Swapping `(A, B)` and `(B, A)` with length regularization (`kappa = 0.75`), paired with AST static analysis and isolated subprocess execution, catches `sys.exit(0)` and `tests/` edits before traces ever enter post-training replay shards.
+- **Storage & Distributed Swap Path:** Runs locally with zero external databases via `SQLiteTraceLedger` (WAL persistence), thread-safe in-memory `RadixPrefixRouter` + `IdempotencyOutbox`, and embedded BM25 + `HashedDenseEmbedder` / `TfidfSvdEmbedder` so any reviewer can verify the stack in seconds; production multi-replica deployments swap those interfaces directly onto **PostgreSQL + pgvector**, **Redis** (shared rate-limit / idempotency cache), and **OpenSearch / Elasticsearch** without changing gateway API contracts.
 - **Honest Hardware Scope:** Included gateway benchmarks use a deterministic `SimulatedLocalBackend` so CI runs cleanly on CPU without API keys. Point `benchmarks/run_live_openai_compat.py` at **Groq**, **OpenRouter**, or **vLLM** for live GPU TTFT/TPOT measurements.
 
 ![Verified Benchmark Comparison](docs/diagrams/benchmarks.svg)

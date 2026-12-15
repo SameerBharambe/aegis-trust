@@ -18,6 +18,7 @@ from .gateway import (
     RadixPrefixRouter,
     SimulatedLocalBackend,
     SpeculativeCascadeExecutor,
+    SQLiteTraceLedger,
     TelemetryCollector,
     TokenBucketLimiter,
     TraceEvent,
@@ -86,7 +87,7 @@ class JudgePairRequest(BaseModel):
     context: str = ""
 
 
-def create_app() -> FastAPI:
+def create_app(ledger_path: str | Path = ":memory:") -> FastAPI:
     app = FastAPI(title="AegisTrust Control Plane", version="0.1.0")
 
     router = RadixPrefixRouter(block_size=8)
@@ -98,6 +99,7 @@ def create_app() -> FastAPI:
     limiter = TokenBucketLimiter(rate_per_sec=50.0, burst_capacity=100)
     outbox = IdempotencyOutbox()
     telemetry = TelemetryCollector()
+    ledger = SQLiteTraceLedger(db_path=ledger_path)
     trust = TrustPolicyGuard()
     signer = ProvenanceSigner()
     memory = TemporalRelationalMemory()
@@ -132,26 +134,26 @@ def create_app() -> FastAPI:
                     "tier": res.decision.worker.tier,
                 },
             )
-            telemetry.record(
-                TraceEvent(
-                    trace_id=trace_id,
-                    tenant_id=req.tenant_id,
-                    tier=res.decision.worker.tier,
-                    worker_id=res.decision.worker.worker_id,
-                    model=res.response.model,
-                    cache_hit=res.decision.cache_hit,
-                    escalated=res.escalated,
-                    schema_valid=res.schema_valid,
-                    ttft_ms=res.response.ttft_ms,
-                    tpot_ms=res.response.tpot_ms,
-                    total_ms=res.response.total_ms,
-                    prompt_tokens=res.response.prompt_tokens,
-                    completion_tokens=res.response.completion_tokens,
-                    estimated_cost_usd=res.estimated_cost_usd,
-                    policy_allowed=True,
-                    provenance_hash=manifest.artifact_sha256,
-                )
+            ev = TraceEvent(
+                trace_id=trace_id,
+                tenant_id=req.tenant_id,
+                tier=res.decision.worker.tier,
+                worker_id=res.decision.worker.worker_id,
+                model=res.response.model,
+                cache_hit=res.decision.cache_hit,
+                escalated=res.escalated,
+                schema_valid=res.schema_valid,
+                ttft_ms=res.response.ttft_ms,
+                tpot_ms=res.response.tpot_ms,
+                total_ms=res.response.total_ms,
+                prompt_tokens=res.response.prompt_tokens,
+                completion_tokens=res.response.completion_tokens,
+                estimated_cost_usd=res.estimated_cost_usd,
+                policy_allowed=True,
+                provenance_hash=manifest.artifact_sha256,
             )
+            telemetry.record(ev)
+            ledger.write(ev)
             telemetry.update_worker_gauges(router.stats())
             return {
                 "trace_id": trace_id,
@@ -188,26 +190,26 @@ def create_app() -> FastAPI:
         manifest = signer.sign(
             content=res.response.content, model=res.response.model, trace_id=trace_id
         )
-        telemetry.record(
-            TraceEvent(
-                trace_id=trace_id,
-                tenant_id=req.tenant_id,
-                tier=res.decision.worker.tier,
-                worker_id=res.decision.worker.worker_id,
-                model=res.response.model,
-                cache_hit=res.decision.cache_hit,
-                escalated=res.escalated,
-                schema_valid=res.schema_valid,
-                ttft_ms=res.response.ttft_ms,
-                tpot_ms=res.response.tpot_ms,
-                total_ms=res.response.total_ms,
-                prompt_tokens=res.response.prompt_tokens,
-                completion_tokens=res.response.completion_tokens,
-                estimated_cost_usd=res.estimated_cost_usd,
-                policy_allowed=True,
-                provenance_hash=manifest.artifact_sha256,
-            )
+        stream_ev = TraceEvent(
+            trace_id=trace_id,
+            tenant_id=req.tenant_id,
+            tier=res.decision.worker.tier,
+            worker_id=res.decision.worker.worker_id,
+            model=res.response.model,
+            cache_hit=res.decision.cache_hit,
+            escalated=res.escalated,
+            schema_valid=res.schema_valid,
+            ttft_ms=res.response.ttft_ms,
+            tpot_ms=res.response.tpot_ms,
+            total_ms=res.response.total_ms,
+            prompt_tokens=res.response.prompt_tokens,
+            completion_tokens=res.response.completion_tokens,
+            estimated_cost_usd=res.estimated_cost_usd,
+            policy_allowed=True,
+            provenance_hash=manifest.artifact_sha256,
         )
+        telemetry.record(stream_ev)
+        ledger.write(stream_ev)
         telemetry.update_worker_gauges(router.stats())
 
         def _event_gen() -> Iterator[str]:
@@ -304,7 +306,12 @@ def create_app() -> FastAPI:
         return {
             "summary": telemetry.summary(),
             "recent_spans": telemetry.recent_otel_spans(limit=20),
+            "persisted_traces": ledger.count(),
         }
+
+    @app.get("/v1/ledger/traces")
+    def ledger_traces(limit: int = 20, tenant_id: str | None = None) -> dict[str, Any]:
+        return {"count": ledger.count(), "traces": ledger.recent(limit=limit, tenant_id=tenant_id)}
 
     @app.post("/v1/ast/symbols")
     def ast_symbols(payload: dict[str, str]) -> dict[str, Any]:

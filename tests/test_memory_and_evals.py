@@ -141,3 +141,43 @@ def test_hybrid_rag_temporal_rrf_and_rubric_judge() -> None:
         _chat_completions_url("http://127.0.0.1:8000")
         == "http://127.0.0.1:8000/v1/chat/completions"
     )
+
+
+def test_sqlite_wal_ledger_svd_embedder_and_alignment_methods(tmp_path) -> None:
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
+
+    from aegis_trust.app import create_app
+    from aegis_trust.continual_rl.train_align import SUPPORTED_METHODS
+    from aegis_trust.gateway import SQLiteTraceLedger
+    from aegis_trust.memory_engine import HybridRAGPipeline, TfidfSvdEmbedder
+
+    db_file = Path(tmp_path) / "aegis_wal.db"
+    client = TestClient(create_app(ledger_path=db_file))
+    resp = client.post(
+        "/v1/inference",
+        json={"tenant_id": "t_wal", "prompt": "Return JSON for safe cache lookup"},
+    )
+    assert resp.status_code == 200
+
+    # Re-open SQLite WAL ledger independently to confirm durability across restarts.
+    reopened = SQLiteTraceLedger(db_path=db_file)
+    assert reopened.count() == 1
+    assert reopened.recent(tenant_id="t_wal")[0]["tenant_id"] == "t_wal"
+    reopened.close()
+
+    corpus = [
+        "GPU KV cache eviction lowers serving throughput under traffic skew",
+        "Prefix trie affinity boosts warm cache reuse and speeds up time to first token",
+        "Isolated container AST analysis blocks exit spoofing hacks",
+    ]
+    svd = TfidfSvdEmbedder(dim=3).fit(corpus)
+    rag_svd = HybridRAGPipeline(embedder=svd)
+    for idx, doc in enumerate(corpus):
+        rag_svd.ingest_document("svd", f"doc_{idx}", doc, ts=100.0)
+    hits = rag_svd.retrieve(
+        "svd", "warm prefix cache reuse speeds first token", top_k=1, at_time=110.0
+    )
+    assert hits and hits[0].doc_id == "doc_1"
+    assert {"sft", "dpo", "kto", "rloo", "grpo", "distillation"}.issubset(SUPPORTED_METHODS)

@@ -6,6 +6,7 @@ from .cascade import (
     SpeculativeCascadeExecutor,
     validate_constrained_output,
 )
+from .ledger import SQLiteTraceLedger
 from .radix_router import RadixPrefixRouter, RouteDecision, WorkerState
 from .resilience import (
     CircuitBreaker,
@@ -30,6 +31,7 @@ __all__ = [
     "RouteDecision",
     "SimulatedLocalBackend",
     "SpeculativeCascadeExecutor",
+    "SQLiteTraceLedger",
     "TelemetryCollector",
     "TokenBucketLimiter",
     "TraceEvent",

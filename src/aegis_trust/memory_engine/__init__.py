@@ -6,6 +6,7 @@ from .hybrid_rag import (
     RAGChunk,
     RAGEvalMetrics,
     RAGHit,
+    TfidfSvdEmbedder,
 )
 
 __all__ = [
@@ -17,4 +18,5 @@ __all__ = [
     "RAGHit",
     "TemporalRelationEdge",
     "TemporalRelationalMemory",
+    "TfidfSvdEmbedder",
 ]
