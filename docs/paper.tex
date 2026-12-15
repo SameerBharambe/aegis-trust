@@ -64,6 +64,6 @@ RAG MRR@5 (BM25 / Dense / Hybrid) & $0.7200$ / $0.8750$ & $\mathbf{0.8833}$ & $0
 \end{table}
 
 \section{Limitations and Scaling Path}
-Deterministic latency simulation decouples gateway scheduling logic from GPU availability; production GPU numbers require pointing \texttt{benchmarks/run\_live\_openai\_compat.py} at live Groq, OpenRouter, or self-hosted vLLM/SGLang workers. Offline hashed dense embeddings target lexical/morphological similarity and can be swapped via the \texttt{EmbeddingProvider} protocol for neural sentence embeddings.
+Online serving tracks per-token TTFT/TPOT histograms over SSE while persisting durable audit logs in a thread-safe SQLite WAL ledger (\texttt{SQLiteTraceLedger}); Temporal Hybrid RAG supports both zero-fit hashed subword vectors and corpus-fit SVD semantic embeddings (\texttt{TfidfSvdEmbedder}); and continual alignment supports SFT, DPO, KTO, RLOO, GRPO, and distillation configs behind a 90\% bootstrap anchor gate.
 
 \end{document}

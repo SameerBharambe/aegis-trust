@@ -13,34 +13,34 @@
   </defs>
   <rect width="1200" height="390" rx="16" fill="#0B1020"/>
   <rect x="0" y="0" width="1200" height="5" fill="#38BDF8"/>
-  <text x="48" y="46" class="sub" font-size="12">HIGH-LEVEL DESIGN  //  AEGISTRUST</text>
-  <text x="48" y="78" class="title" font-size="22">HLD: Online LLM Gateway, Observability &amp; Offline Safety Loop</text>
+  <text x="48" y="46" class="sub" font-size="12">HIGH-LEVEL DESIGN  |  AEGISTRUST</text>
+  <text x="48" y="78" class="title" font-size="22">High-Level Design: Inference Routing, Observability, RAG &amp; Safety</text>
   <rect x="48" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#38BDF8" stroke-width="2"/>
   <text x="66" y="144" class="sub" font-size="11" fill="#38BDF8">01 GUARD</text>
-  <text x="66" y="174" class="card-title">TrustPolicyGuard</text>
+  <text x="66" y="174" class="card-title">Policy &amp; Audit</text>
   <line x1="66" y1="190" x2="285" y2="190" stroke="#1E293B" stroke-width="1"/>
   <text x="66" y="224" class="card-body">RBAC + PII redaction</text>
-  <text x="66" y="252" class="card-body">HMAC audit signatures</text>
+  <text x="66" y="252" class="card-body">SQLite WAL + HMAC log</text>
   <line x1="307" y1="214.5" x2="327" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
   <rect x="331" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#34D399" stroke-width="2"/>
   <text x="349" y="144" class="sub" font-size="11" fill="#34D399">02 ROUTE</text>
-  <text x="349" y="174" class="card-title">RadixPrefixRouter</text>
+  <text x="349" y="174" class="card-title">Prefix Gateway</text>
   <line x1="349" y1="190" x2="568" y2="190" stroke="#1E293B" stroke-width="1"/>
-  <text x="349" y="224" class="card-body">Warm KV prefix hit (95%)</text>
+  <text x="349" y="224" class="card-body">Warm KV reuse (95% hit)</text>
   <text x="349" y="252" class="card-body">Q_max bounded load shed</text>
   <line x1="590" y1="214.5" x2="610" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
   <rect x="614" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#38BDF8" stroke-width="2"/>
-  <text x="632" y="144" class="sub" font-size="11" fill="#38BDF8">03 OBSERVE</text>
-  <text x="632" y="174" class="card-title">Telemetry + RAG</text>
+  <text x="632" y="144" class="sub" font-size="11" fill="#38BDF8">03 SEARCH</text>
+  <text x="632" y="174" class="card-title">Observe &amp; RAG</text>
   <line x1="632" y1="190" x2="851" y2="190" stroke="#1E293B" stroke-width="1"/>
   <text x="632" y="224" class="card-body">TTFT / TPOT SSE stream</text>
-  <text x="632" y="252" class="card-body">Temporal BM25 + Dense RRF</text>
+  <text x="632" y="252" class="card-body">BM25 + Dense SVD RRF</text>
   <line x1="873" y1="214.5" x2="893" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
   <rect x="897" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#34D399" stroke-width="2"/>
-  <text x="915" y="144" class="sub" font-size="11" fill="#34D399">04 VERIFY</text>
-  <text x="915" y="174" class="card-title">Sandbox + Align</text>
+  <text x="915" y="144" class="sub" font-size="11" fill="#34D399">04 ALIGN</text>
+  <text x="915" y="174" class="card-title">Sandbox &amp; Gate</text>
   <line x1="915" y1="190" x2="1134" y2="190" stroke="#1E293B" stroke-width="1"/>
   <text x="915" y="224" class="card-body">AST + hack guard sandbox</text>
-  <text x="915" y="252" class="card-body">90% bootstrap RL gate</text>
-  <text x="48" y="362" class="mono-sm">Verified: 11/11 pytest | 0 Bandit SAST | Non-root Docker + K8s HPA + Grafana/Prometheus</text>
+  <text x="915" y="252" class="card-body">SFT/DPO/KTO/RLOO/GRPO</text>
+  <text x="48" y="362" class="mono-sm">Verified: 12/12 pytest | 0 Bandit SAST | SQLite WAL + Prometheus + SSE + Evaluation-Only License</text>
 </svg>

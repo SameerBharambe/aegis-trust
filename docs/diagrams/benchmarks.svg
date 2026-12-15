@@ -11,15 +11,15 @@
   </defs>
   <rect width="1200" height="430" rx="16" fill="#0B1020"/>
   <rect x="0" y="0" width="1200" height="5" fill="#38BDF8"/>
-  <text x="48" y="46" class="sub" font-size="12">MEASURED BENCHMARKS  //  AEGISTRUST</text>
-  <text x="48" y="76" class="title" font-size="22">Measured Impact &amp; Verified Ablations (Simulated + CI Checks)</text>
+  <text x="48" y="46" class="sub" font-size="12">MEASURED BENCHMARKS  |  AEGISTRUST</text>
+  <text x="48" y="76" class="title" font-size="22">Measured Impact: Serving Speed, Cost, Queue Bounds &amp; Hybrid RAG</text>
   <rect x="48" y="100" width="261" height="115" rx="12" fill="#131C33" stroke="#38BDF8" stroke-width="1.8"/>
   <text x="68" y="148" class="metric-val" fill="#38BDF8">-47.4%</text>
-  <text x="68" y="176" class="metric-lbl">First-Token Latency</text>
-  <text x="68" y="198" class="mono-sm">TTFT P50: 8.8 -&gt; 4.63 ms</text>
+  <text x="68" y="176" class="metric-lbl">Wait Time (TTFT P50)</text>
+  <text x="68" y="198" class="mono-sm">8.80 -&gt; 4.63 ms (simulated)</text>
   <rect x="329" y="100" width="261" height="115" rx="12" fill="#131C33" stroke="#34D399" stroke-width="1.8"/>
   <text x="349" y="148" class="metric-val" fill="#34D399">-67.5%</text>
-  <text x="349" y="176" class="metric-lbl">Token Inference Cost</text>
+  <text x="349" y="176" class="metric-lbl">Inference Cost</text>
   <text x="349" y="198" class="mono-sm">$0.00168 -&gt; $0.000546</text>
   <rect x="610" y="100" width="261" height="115" rx="12" fill="#131C33" stroke="#FBBF24" stroke-width="1.8"/>
   <text x="630" y="148" class="metric-val" fill="#FBBF24">3x</text>
@@ -30,14 +30,14 @@
   <text x="911" y="176" class="metric-lbl">Hybrid RRF MRR@5</text>
   <text x="911" y="198" class="mono-sm">vs 0.7200 BM25 / 0.875 Dense</text>
   <rect x="48" y="242" width="1104" height="168" rx="12" fill="#131C33" stroke="#1E293B" stroke-width="1.5"/>
-  <text x="70" y="280" class="card-title" font-size="14">TTFT P50 Latency (ms) — Lower is better</text>
-  <rect x="420" y="266" width="500.0" height="14" rx="4" fill="#475569"/>
+  <text x="70" y="280" class="card-title" font-size="14">First-Token Wait TTFT P50 (Lower better)</text>
+  <rect x="440" y="266" width="480.0" height="14" rx="4" fill="#475569"/>
   <text x="930.0" y="278" class="mono-sm">Always-Teacher: 8.80 ms</text>
-  <rect x="420" y="290" width="263.1" height="14" rx="4" fill="#38BDF8"/>
-  <text x="693.1" y="302" class="sub" font-size="12">Radix-Cascade: 4.63 ms (-47.4%)</text>
-  <text x="70" y="358" class="card-title" font-size="14">Skewed Burst Max Queue — Lower is better</text>
-  <rect x="420" y="344" width="500.0" height="14" rx="4" fill="#475569"/>
+  <rect x="440" y="290" width="252.5" height="14" rx="4" fill="#38BDF8"/>
+  <text x="702.5" y="302" class="sub" font-size="12">Radix-Cascade: 4.63 ms (-47.4%)</text>
+  <text x="70" y="358" class="card-title" font-size="14">Burst Peak Queue Depth (Lower better)</text>
+  <rect x="440" y="344" width="480.0" height="14" rx="4" fill="#475569"/>
   <text x="930.0" y="356" class="mono-sm">Uncapped Pinning: 12 queued</text>
-  <rect x="420" y="368" width="166.7" height="14" rx="4" fill="#38BDF8"/>
-  <text x="596.7" y="380" class="sub" font-size="12">Radix Q_max=4 Shedding: 4 (-67%)</text>
+  <rect x="440" y="368" width="160.0" height="14" rx="4" fill="#38BDF8"/>
+  <text x="610.0" y="380" class="sub" font-size="12">Radix Q_max=4: 4 queued (-67%)</text>
 </svg>
