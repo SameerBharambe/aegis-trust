@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 700; fill: #F8FAFC; }
+      .sub { font-family: "JetBrains Mono", Consolas, monospace; font-weight: 600; fill: #38BDF8; letter-spacing: 1px; }
+      .card-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 700; font-size: 16px; fill: #F8FAFC; }
+      .card-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 400; font-size: 13px; fill: #CBD5E1; }
+      .mono-sm { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; fill: #94A3B8; }
+      .metric-val { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 700; font-size: 28px; }
+      .metric-lbl { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 600; font-size: 13px; fill: #CBD5E1; }
+    </style>
+  </defs>
+  <rect width="1200" height="420" rx="16" fill="#0B1020"/>
+  <rect x="0" y="0" width="1200" height="5" fill="#38BDF8"/>
+
+  <text x="48" y="46" class="sub" font-size="12">MEASURED BENCHMARKS  //  AEGISTRUST</text>
+  <text x="48" y="76" class="title" font-size="22">Gateway Latency/Cost Delta & Hybrid RAG Recall@1 / MRR@5 Ablation</text>
+  <rect x="48.0" y="100" width="261.0" height="115" rx="12" fill="#131C33" stroke="#38BDF8" stroke-width="1.8"/>
+  <text x="68.0" y="148" class="metric-val" fill="#38BDF8">-47.4%</text>
+  <text x="68.0" y="176" class="metric-lbl">TTFT P50 Reduced</text>
+  <text x="68.0" y="198" class="mono-sm">8.8ms -> 4.63ms</text>
+  <rect x="329.0" y="100" width="261.0" height="115" rx="12" fill="#131C33" stroke="#34D399" stroke-width="1.8"/>
+  <text x="349.0" y="148" class="metric-val" fill="#34D399">-67.5%</text>
+  <text x="349.0" y="176" class="metric-lbl">Simulated Cost</text>
+  <text x="349.0" y="198" class="mono-sm">$0.00168 -> $0.000546</text>
+  <rect x="610.0" y="100" width="261.0" height="115" rx="12" fill="#131C33" stroke="#A78BFA" stroke-width="1.8"/>
+  <text x="630.0" y="148" class="metric-val" fill="#A78BFA">1.000</text>
+  <text x="630.0" y="176" class="metric-lbl">Hybrid RAG MRR@5</text>
+  <text x="630.0" y="198" class="mono-sm">vs 0.7950 BM25-only</text>
+  <rect x="891.0" y="100" width="261.0" height="115" rx="12" fill="#131C33" stroke="#FBBF24" stroke-width="1.8"/>
+  <text x="911.0" y="148" class="metric-val" fill="#FBBF24">11/11</text>
+  <text x="911.0" y="176" class="metric-lbl">Tests + 0 SAST</text>
+  <text x="911.0" y="198" class="mono-sm">Prometheus + SSE OK</text>
+  <rect x="48" y="246" width="1104" height="166" rx="12" fill="#131C33" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="70" y="280" class="card-title" font-size="14">Gateway TTFT P50 (ms)</text>
+  <text x="70" y="302" class="mono-sm">Always-Teacher vs Radix-Cascade (Lower is better)</text>
+  <rect x="390" y="264" width="560.0" height="14" rx="4" fill="#475569"/>
+  <text x="962.0" y="276" class="mono-sm">8.80 ms (Baseline)</text>
+  <rect x="390" y="286" width="294.6" height="14" rx="4" fill="#38BDF8"/>
+  <text x="696.6" y="298" class="sub" font-size="12">4.63 ms (-47.4%)</text>
+  <text x="70" y="354" class="card-title" font-size="14">Hybrid RAG Recall@1</text>
+  <text x="70" y="376" class="mono-sm">10-doc Temporal + Morphological Corpus (Higher is better)</text>
+  <rect x="390" y="338" width="392.0" height="14" rx="4" fill="#475569"/>
+  <text x="794.0" y="350" class="mono-sm">0.7000 (BM25-only)</text>
+  <rect x="390" y="360" width="560.0" height="14" rx="4" fill="#38BDF8"/>
+  <text x="962.0" y="372" class="sub" font-size="12">1.0000 (Hybrid RRF)</text>
+</svg>
