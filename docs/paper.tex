@@ -1,0 +1,69 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{\textbf{AegisTrust: Prefix-Aware LLM Routing, Inference Telemetry, Temporal Hybrid RAG, and Calibration-Gated Alignment}}
+\author{Sameer Satish Bharambe}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Multi-turn LLM platforms degrade along four coupled axes: naive round-robin load balancing destroys KV-cache prefix locality, prompt-only evaluation misses test-tampering reward hacks and position bias, vector-only retrieval leaks outdated facts across revisions, and uncalibrated post-training regresses anchor tasks. AegisTrust unifies an $O(k)$ radix-trie prefix router with bounded queue-depth shedding ($Q_{\max}$), Prometheus and OpenTelemetry GenAI inference observability over Server-Sent Events (SSE), a temporal Okapi BM25 + 512-D dense RAG pipeline fused via Reciprocal Rank Fusion (RRF), an isolated AST/pytest sandbox, dual-order pairwise rubric judging, and a paired-bootstrap alignment gate. In deterministic simulated serving benchmarks, prefix-aware cascade routing cuts Time-To-First-Token (TTFT) P50 by $47.4\%$ ($8.8\text{ ms} \to 4.63\text{ ms}$) and simulated token cost by $67.5\%$, limits skewed burst queue buildup by $3\times$ ($12 \to 4$), and lifts Hybrid RRF retrieval MRR@5 to $0.8833$ with zero stale leaks.
+\end{abstract}
+
+\section{High-Level Design and Intuition}
+AegisTrust splits serving into two strictly decoupled loops connected by a shared \texttt{trace\_id} and SHA-256 HMAC provenance manifests:
+\begin{enumerate}
+    \item \textbf{Online Serving Path:} Enforces RBAC permissions and PII redaction before routing prompts to warm KV-cache student workers, escalating only uncertain or schema-invalid outputs to a stronger teacher model.
+    \item \textbf{Offline Verification \& Alignment Loop:} Executes generated patches inside a sandboxed runner, scores pairs under swapped orderings to neutralize position bias, and admits verified traces to replay shards only if anchor retention clears a 90\% one-sided paired-bootstrap bound.
+\end{enumerate}
+
+\section{Mathematical Formulations}
+
+\subsection{Longest-Prefix KV Affinity with Queue-Depth Shedding}
+Partition an incoming prompt $P$ into fixed word-block chunks $(b_1, \dots, b_m)$ of size $B=8$. \texttt{RadixPrefixRouter} resolves the deepest warm prefix node $v^*$ in $O(m)$ hash lookups. Let $q_w$ denote active queue depth and $Q_{\max}$ the per-worker bound:
+\begin{equation}
+\text{worker}^*(P) =
+\begin{cases}
+\text{first } w \in \text{affinity}(v^*) \text{ with } q_w < Q_{\max}, & \text{if warm capacity exists,} \\
+\arg\min_{w \in \mathcal{W}_{\text{tier}}} (q_w, \text{total\_routed}_w), & \text{otherwise (load shed).}
+\end{cases}
+\end{equation}
+
+\subsection{Risk-Calibrated Selective Cascading}
+Given validation confidences $c_i$ and binary correctness indicators $y_i \in \{0,1\}$, \texttt{calibrate\_escalation\_threshold} selects the smallest confidence cutoff $\tau$ bounded by target selective risk $\alpha_{\max}$:
+\begin{equation}
+\widehat{R}(\tau) = 1 - \frac{\sum_{i : c_i \ge \tau} y_i}{|\{i : c_i \ge \tau\}|} \le \alpha_{\max}.
+\end{equation}
+
+\subsection{Temporal Hybrid RAG (BM25 + Dense RRF)}
+Chunks carry half-open intervals $[t_{\text{from}}, t_{\text{to}})$. Superseding a document closes $t_{\text{to}} = t_{\text{new}}$ on old chunks, eliminating stale leaks at query timestamp $t_q$. Active candidates with strictly positive component scores combine via RRF ($k=60$):
+\begin{equation}
+\text{RRF}(c) = \frac{\mathbb{I}[\text{bm25}(c) > 0]}{60 + r_{\text{bm25}}(c)} + \frac{\mathbb{I}[\text{dense}(c) > 0]}{60 + r_{\text{dense}}(c)}.
+\end{equation}
+
+\section{Experimental Results \& Ablations}
+
+\begin{table}[h]
+\centering
+\caption{Gateway Serving, Burst Load-Shedding, and Retrieval Ablations.}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Experiment} & \textbf{Baseline} & \textbf{AegisTrust} & \textbf{Delta / Outcome} \\
+\midrule
+Gateway TTFT P50 (ms) & $8.80\text{ ms}$ & $4.63\text{ ms}$ & $-47.4\%$ (Simulated) \\
+Gateway Token Cost (USD) & $\$0.001680$ & $\$0.000546$ & $-67.5\%$ ($0.95$ hit) \\
+Skewed Burst Peak Queue & $12$ queued & $4$ queued & $Q_{\max}=4$ bounded \\
+RAG MRR@5 (BM25 / Dense / Hybrid) & $0.7200$ / $0.8750$ & $\mathbf{0.8833}$ & $0$ stale leaks \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations and Scaling Path}
+Deterministic latency simulation decouples gateway scheduling logic from GPU availability; production GPU numbers require pointing \texttt{benchmarks/run\_live\_openai\_compat.py} at live Groq, OpenRouter, or self-hosted vLLM/SGLang workers. Offline hashed dense embeddings target lexical/morphological similarity and can be swapped via the \texttt{EmbeddingProvider} protocol for neural sentence embeddings.
+
+\end{document}

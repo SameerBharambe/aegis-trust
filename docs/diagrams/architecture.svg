@@ -9,41 +9,38 @@
       .card-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 700; font-size: 16px; fill: #F8FAFC; }
       .card-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 400; font-size: 13px; fill: #CBD5E1; }
       .mono-sm { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; fill: #94A3B8; }
-      .metric-val { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 700; font-size: 28px; }
-      .metric-lbl { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 600; font-size: 13px; fill: #CBD5E1; }
     </style>
   </defs>
   <rect width="1200" height="390" rx="16" fill="#0B1020"/>
   <rect x="0" y="0" width="1200" height="5" fill="#38BDF8"/>
-
-  <text x="48" y="48" class="sub" font-size="12">SYSTEM ARCHITECTURE  //  AEGISTRUST</text>
-  <text x="48" y="80" class="title" font-size="24">Ingress Trust, Prefix-Aware Disaggregated Gateway, Hybrid RAG & Continual RL</text>
-  <rect x="48.0" y="112" width="255.0" height="205" rx="14" fill="#131C33" stroke="#0EA5E9" stroke-width="2"/>
-  <text x="66.0" y="146" class="sub" font-size="11" fill="#0EA5E9">STAGE 01</text>
-  <text x="66.0" y="176" class="card-title">TrustPolicyGuard</text>
-  <line x1="66.0" y1="192" x2="285.0" y2="192" stroke="#1E293B" stroke-width="1"/>
-  <text x="66.0" y="226" class="card-body">RBAC scopes & PII redact</text>
-  <text x="66.0" y="254" class="card-body">C2PA HMAC provenance</text>
-  <line x1="307.0" y1="214.5" x2="327.0" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
-  <rect x="331.0" y="112" width="255.0" height="205" rx="14" fill="#131C33" stroke="#38BDF8" stroke-width="2"/>
-  <text x="349.0" y="146" class="sub" font-size="11" fill="#38BDF8">STAGE 02</text>
-  <text x="349.0" y="176" class="card-title">RadixPrefixRouter</text>
-  <line x1="349.0" y1="192" x2="568.0" y2="192" stroke="#1E293B" stroke-width="1"/>
-  <text x="349.0" y="226" class="card-body">O(1) prefix KV affinity</text>
-  <text x="349.0" y="254" class="card-body">Q_max load shedding</text>
-  <line x1="590.0" y1="214.5" x2="610.0" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
-  <rect x="614.0" y="112" width="255.0" height="205" rx="14" fill="#131C33" stroke="#22D3EE" stroke-width="2"/>
-  <text x="632.0" y="146" class="sub" font-size="11" fill="#22D3EE">STAGE 03</text>
-  <text x="632.0" y="176" class="card-title">Observability + RAG</text>
-  <line x1="632.0" y1="192" x2="851.0" y2="192" stroke="#1E293B" stroke-width="1"/>
-  <text x="632.0" y="226" class="card-body">Prometheus /metrics & SSE</text>
-  <text x="632.0" y="254" class="card-body">BM25 + Dense RRF (k=60)</text>
-  <line x1="873.0" y1="214.5" x2="893.0" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
-  <rect x="897.0" y="112" width="255.0" height="205" rx="14" fill="#131C33" stroke="#34D399" stroke-width="2"/>
-  <text x="915.0" y="146" class="sub" font-size="11" fill="#34D399">STAGE 04</text>
-  <text x="915.0" y="176" class="card-title">Sandbox + Align</text>
-  <line x1="915.0" y1="192" x2="1134.0" y2="192" stroke="#1E293B" stroke-width="1"/>
-  <text x="915.0" y="226" class="card-body">AST SAST + Hack detector</text>
-  <text x="915.0" y="254" class="card-body">Swapped Judge + Gate</text>
-  <text x="48" y="364" class="mono-sm">Verified: 11/11 pytest  |  0 Medium/High Bandit SAST  |  Non-root Docker + K8s HPA + OTel OTLP</text>
+  <text x="48" y="46" class="sub" font-size="12">HIGH-LEVEL DESIGN  //  AEGISTRUST</text>
+  <text x="48" y="78" class="title" font-size="22">HLD: Online LLM Gateway, Observability &amp; Offline Safety Loop</text>
+  <rect x="48" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#38BDF8" stroke-width="2"/>
+  <text x="66" y="144" class="sub" font-size="11" fill="#38BDF8">01 GUARD</text>
+  <text x="66" y="174" class="card-title">TrustPolicyGuard</text>
+  <line x1="66" y1="190" x2="285" y2="190" stroke="#1E293B" stroke-width="1"/>
+  <text x="66" y="224" class="card-body">RBAC + PII redaction</text>
+  <text x="66" y="252" class="card-body">HMAC audit signatures</text>
+  <line x1="307" y1="214.5" x2="327" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="331" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#34D399" stroke-width="2"/>
+  <text x="349" y="144" class="sub" font-size="11" fill="#34D399">02 ROUTE</text>
+  <text x="349" y="174" class="card-title">RadixPrefixRouter</text>
+  <line x1="349" y1="190" x2="568" y2="190" stroke="#1E293B" stroke-width="1"/>
+  <text x="349" y="224" class="card-body">Warm KV prefix hit (95%)</text>
+  <text x="349" y="252" class="card-body">Q_max bounded load shed</text>
+  <line x1="590" y1="214.5" x2="610" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="614" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#38BDF8" stroke-width="2"/>
+  <text x="632" y="144" class="sub" font-size="11" fill="#38BDF8">03 OBSERVE</text>
+  <text x="632" y="174" class="card-title">Telemetry + RAG</text>
+  <line x1="632" y1="190" x2="851" y2="190" stroke="#1E293B" stroke-width="1"/>
+  <text x="632" y="224" class="card-body">TTFT / TPOT SSE stream</text>
+  <text x="632" y="252" class="card-body">Temporal BM25 + Dense RRF</text>
+  <line x1="873" y1="214.5" x2="893" y2="214.5" stroke="#38BDF8" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="897" y="112" width="255" height="205" rx="14" fill="#131C33" stroke="#34D399" stroke-width="2"/>
+  <text x="915" y="144" class="sub" font-size="11" fill="#34D399">04 VERIFY</text>
+  <text x="915" y="174" class="card-title">Sandbox + Align</text>
+  <line x1="915" y1="190" x2="1134" y2="190" stroke="#1E293B" stroke-width="1"/>
+  <text x="915" y="224" class="card-body">AST + hack guard sandbox</text>
+  <text x="915" y="252" class="card-body">90% bootstrap RL gate</text>
+  <text x="48" y="362" class="mono-sm">Verified: 11/11 pytest | 0 Bandit SAST | Non-root Docker + K8s HPA + Grafana/Prometheus</text>
 </svg>

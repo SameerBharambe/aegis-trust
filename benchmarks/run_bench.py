@@ -130,6 +130,25 @@ def main() -> None:
         current_target_scores=[0.60, 0.58, 0.62, 0.59, 0.61],
     )
 
+    # Verify skewed burst load-shedding vs uncapped prefix pinning (Q_max=4 across 3 students).
+    burst_capped = RadixPrefixRouter(block_size=8)
+    burst_uncapped = RadixPrefixRouter(block_size=8)
+    for wid in ("s1", "s2", "s3"):
+        burst_capped.register_worker(
+            WorkerState(wid, f"http://{wid}", tier="student", max_queue_depth=4)
+        )
+        burst_uncapped.register_worker(
+            WorkerState(wid, f"http://{wid}", tier="student", max_queue_depth=999)
+        )
+    hot_prompt = f"{SHARED_SYSTEM_PREFIX} Hot shared burst prompt."
+    max_q_capped = 0
+    max_q_uncapped = 0
+    for _ in range(12):
+        dc = burst_capped.select_worker(hot_prompt, tier="student")
+        du = burst_uncapped.select_worker(hot_prompt, tier="student")
+        max_q_capped = max(max_q_capped, dc.worker.active_requests)
+        max_q_uncapped = max(max_q_uncapped, du.worker.active_requests)
+
     ttft_reduction = (1.0 - cascade["ttft_p50_ms"] / baseline["ttft_p50_ms"]) * 100.0
     cost_reduction = (1.0 - cascade["total_cost_usd"] / baseline["total_cost_usd"]) * 100.0
 
@@ -142,6 +161,9 @@ def main() -> None:
     )
     print(
         f"Observed Delta          : TTFT P50 -{ttft_reduction:.1f}% | Cost -{cost_reduction:.1f}%"
+    )
+    print(
+        f"Skew Burst Queue Depth  : UncappedPinning={max_q_uncapped} vs RadixShedding(Q_max=4)={max_q_capped}"
     )
     print(
         f"Sandbox Clean/Hack      : clean_passed={clean_sbx.passed} | hack_blocked={not hack_sbx.passed} ({hack_sbx.reward_hacking_flags})"

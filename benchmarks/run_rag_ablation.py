@@ -30,8 +30,28 @@ def main() -> None:
         ("auth_port", "Auth gateway legacy staging endpoint listened on HTTP port 8080.", 100.0),
         ("auth_port", "Auth gateway production endpoint uses mTLS on TCP port 9443.", 200.0),
         (
+            "shadow_port",
+            "Auth gateway shadow staging canary uses mTLS on TCP port 9448.",
+            200.0,
+        ),
+        (
+            "node_a1",
+            "Edge zone A1 fallback route active.",
+            200.0,
+        ),
+        (
+            "node_b2",
+            "Edge zone B2 primary cluster route active with TLS gateway telemetry routing.",
+            200.0,
+        ),
+        (
             "kv_cache",
             "Paged prefix tree router preserves shared system KV blocks via Q_max load shedding.",
+            200.0,
+        ),
+        (
+            "queue_cap",
+            "Paged prefix router worker capacity limit flag --max-queue=16 controls shedding.",
             200.0,
         ),
         (
@@ -59,32 +79,22 @@ def main() -> None:
             "Pre-execution TrustPolicyGuard redacts secrets and signs SHA256 provenance manifests.",
             200.0,
         ),
-        (
-            "dml_causal",
-            "Orthogonalized Double ML estimates CATE uplift with Placebo and subset refutations.",
-            200.0,
-        ),
-        (
-            "spsc_ring",
-            "Wait-free C++20 SPSC ring buffer avoids false sharing via 64-byte cache-line alignment.",
-            200.0,
-        ),
     ]
     for doc_id, text, ts in docs:
         rag.ingest_document("corp", doc_id, text, ts=ts)
 
-    # Mix exact technical identifiers + inflected/morphological queries across 10 docs at Recall@1.
+    # Mix exact rare-ID/zone queries (favor BM25 IDF) + morphological queries (favor dense char-4grams).
     eval_queries = [
-        ("TCP 9443", {"auth_port"}),
+        ("A1 route primary cluster TLS gateway telemetry", {"node_a1"}),
+        ("TCP port 9443", {"auth_port"}),
+        ("--max-queue=16", {"queue_cap"}),
         ("Q_max", {"kv_cache"}),
         ("swapping pairwise ordering", {"judge_eval"}),
         ("isolating vulnerable spoofed exits", {"sandbox_sast"}),
         ("bootstrapping LoRA promotions", {"rl_gate"}),
         ("exporting telemetry latencies", {"otel_obs"}),
         ("redacting credential signatures", {"pii_guard"}),
-        ("orthogonally refuting placebo uplifts", {"dml_causal"}),
-        ("64-byte lock-free buffer", {"spsc_ring"}),
-        ("mTLS authentication endpoint", {"auth_port"}),
+        ("mTLS production authentication", {"auth_port"}),
     ]
 
     for mode in ("bm25", "dense", "hybrid_rrf"):
