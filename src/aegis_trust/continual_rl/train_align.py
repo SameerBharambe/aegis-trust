@@ -12,9 +12,10 @@ def run_alignment(method: str, model_name: str, dataset_path: Path, output_dir: 
     Requires optional `[ml]` dependencies: `uv pip install -e ".[ml]"`.
     """
     import json
+
+    import torch
     from datasets import Dataset
     from peft import LoraConfig
-    import torch
 
     with dataset_path.open("r", encoding="utf-8") as f:
         rows = [json.loads(line) for line in f if line.strip()]
@@ -37,7 +38,9 @@ def run_alignment(method: str, model_name: str, dataset_path: Path, output_dir: 
             bf16=torch.cuda.is_available(),
             logging_steps=10,
         )
-        trainer = SFTTrainer(model=model_name, train_dataset=dataset, args=cfg, peft_config=lora_cfg)
+        trainer = SFTTrainer(
+            model=model_name, train_dataset=dataset, args=cfg, peft_config=lora_cfg
+        )
         trainer.train()
     elif method == "dpo":
         from trl import DPOConfig, DPOTrainer
@@ -49,7 +52,9 @@ def run_alignment(method: str, model_name: str, dataset_path: Path, output_dir: 
             max_steps=100,
             bf16=torch.cuda.is_available(),
         )
-        trainer = DPOTrainer(model=model_name, train_dataset=dataset, args=cfg, peft_config=lora_cfg)
+        trainer = DPOTrainer(
+            model=model_name, train_dataset=dataset, args=cfg, peft_config=lora_cfg
+        )
         trainer.train()
     elif method == "kto":
         from trl import KTOConfig, KTOTrainer
@@ -61,7 +66,9 @@ def run_alignment(method: str, model_name: str, dataset_path: Path, output_dir: 
             max_steps=100,
             bf16=torch.cuda.is_available(),
         )
-        trainer = KTOTrainer(model=model_name, train_dataset=dataset, args=cfg, peft_config=lora_cfg)
+        trainer = KTOTrainer(
+            model=model_name, train_dataset=dataset, args=cfg, peft_config=lora_cfg
+        )
         trainer.train()
     elif method == "grpo":
         from trl import GRPOConfig, GRPOTrainer

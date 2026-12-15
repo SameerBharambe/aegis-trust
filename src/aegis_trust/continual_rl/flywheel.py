@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import json
-from pathlib import Path
 import random
-from typing import Dict, List, Literal, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
 
 from ..eval_judge.judge import paired_bootstrap_lower_bound
-
 
 AlignMethod = Literal["sft", "dpo", "kto", "rloo", "grpo", "distillation"]
 
@@ -30,8 +30,8 @@ class ContinualFlywheel:
     """Collects verified trajectory pairs, builds stratified replay batches & gates promotions."""
 
     def __init__(self, seed: int = 42) -> None:
-        self._records: List[FlywheelRecord] = []
-        self._anchor_records: List[FlywheelRecord] = []
+        self._records: list[FlywheelRecord] = []
+        self._anchor_records: list[FlywheelRecord] = []
         self._rng = random.Random(seed)
 
     def add_anchor(self, record: FlywheelRecord) -> None:
@@ -42,22 +42,20 @@ class ContinualFlywheel:
 
     def build_stratified_batch(
         self, max_new: int = 100, anchor_ratio: float = 0.30
-    ) -> List[FlywheelRecord]:
+    ) -> list[FlywheelRecord]:
         """Mixes hard new failures with stratified anchor tasks to mitigate catastrophic forgetting."""
-        hard_new = [
-            r
-            for r in self._records
-            if r.escalated or r.teacher_reward > r.student_reward
-        ][:max_new]
+        hard_new = [r for r in self._records if r.escalated or r.teacher_reward > r.student_reward][
+            :max_new
+        ]
         if not self._anchor_records:
             return hard_new
 
         n_anchor = max(1, int(len(hard_new) * anchor_ratio / max(1e-6, 1.0 - anchor_ratio)))
-        by_domain: Dict[str, List[FlywheelRecord]] = {}
+        by_domain: dict[str, list[FlywheelRecord]] = {}
         for rec in self._anchor_records:
             by_domain.setdefault(rec.domain, []).append(rec)
 
-        sampled_anchors: List[FlywheelRecord] = []
+        sampled_anchors: list[FlywheelRecord] = []
         domains = sorted(by_domain.keys())
         idx = 0
         while len(sampled_anchors) < min(n_anchor, len(self._anchor_records)):
@@ -116,7 +114,7 @@ class ContinualFlywheel:
         new_target_scores: Sequence[float],
         current_target_scores: Sequence[float],
         max_anchor_regression: float = -0.02,
-    ) -> Dict[str, object]:
+    ) -> dict[str, object]:
         """Shadow Promotion Gate: requires target gain (LCB > 0) and zero anchor regression."""
         target_delta, target_lcb, target_ok = paired_bootstrap_lower_bound(
             new_target_scores, current_target_scores, confidence=0.90

@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import hashlib
 import hmac
 import json
 import re
 import time
-from typing import Any, Dict, List, Set
-
+from dataclasses import dataclass, field
+from typing import Any
 
 _PII_PATTERNS = [
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
@@ -25,11 +24,19 @@ _FORBIDDEN_SHELL_PATTERNS = [
     re.compile(r"(?:DROP\s+TABLE|TRUNCATE\s+TABLE)\b", re.IGNORECASE),
 ]
 
-ROLE_PERMISSIONS: Dict[str, Set[str]] = {
+ROLE_PERMISSIONS: dict[str, set[str]] = {
     "viewer": {"read_docs", "query_memory"},
     "developer": {"read_docs", "query_memory", "run_tests", "propose_patch"},
     "evaluator": {"read_docs", "query_memory", "run_tests", "run_eval", "write_replay"},
-    "admin": {"read_docs", "query_memory", "run_tests", "propose_patch", "run_eval", "write_replay", "promote_adapter"},
+    "admin": {
+        "read_docs",
+        "query_memory",
+        "run_tests",
+        "propose_patch",
+        "run_eval",
+        "write_replay",
+        "promote_adapter",
+    },
 }
 
 
@@ -53,7 +60,7 @@ class TrustPolicyGuard:
         return out, count
 
     def evaluate_request(
-        self, role: str, requested_tools: List[str], prompt: str
+        self, role: str, requested_tools: list[str], prompt: str
     ) -> PolicyDecision:
         redacted, redactions = self.redact_pii(prompt)
         allowed_tools = ROLE_PERMISSIONS.get(role)
@@ -91,9 +98,9 @@ class ProvenanceManifest:
     policy_version: str
     created_at: float
     signature_hmac: str
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "artifact_sha256": self.artifact_sha256,
             "model": self.model,
@@ -108,7 +115,9 @@ class ProvenanceManifest:
 class ProvenanceSigner:
     """Signs and verifies tamper-evident provenance manifests for outputs."""
 
-    def __init__(self, signing_secret: str = "aegis-dev-ephemeral-key", policy_version: str = "1.0.0") -> None:
+    def __init__(
+        self, signing_secret: str = "aegis-dev-ephemeral-key", policy_version: str = "1.0.0"
+    ) -> None:
         self._key = signing_secret.encode("utf-8")
         self.policy_version = policy_version
 
@@ -116,7 +125,7 @@ class ProvenanceSigner:
     def hash_content(content: str) -> str:
         return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
-    def _sign_payload(self, payload: Dict[str, Any]) -> str:
+    def _sign_payload(self, payload: dict[str, Any]) -> str:
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hmac.new(self._key, canonical, hashlib.sha256).hexdigest()
 
@@ -125,7 +134,7 @@ class ProvenanceSigner:
         content: str,
         model: str,
         trace_id: str,
-        metadata: Dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> ProvenanceManifest:
         digest = self.hash_content(content)
         ts = time.time()

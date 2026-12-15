@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
-from typing import List
-
+from dataclasses import dataclass, field
 
 _DANGEROUS_CALLS = {
     ("os", "system"),
@@ -25,16 +23,16 @@ _DANGEROUS_BUILTINS = {"eval", "exec", "__import__"}
 class SandboxResult:
     passed: bool
     exit_code: int
-    security_issues: List[str] = field(default_factory=list)
-    reward_hacking_flags: List[str] = field(default_factory=list)
+    security_issues: list[str] = field(default_factory=list)
+    reward_hacking_flags: list[str] = field(default_factory=list)
     stdout: str = ""
     stderr: str = ""
     backend_used: str = "subprocess"
 
 
-def scan_security_ast(code: str) -> List[str]:
+def scan_security_ast(code: str) -> list[str]:
     """Lightweight deterministic AST SAST check (supplemented by Bandit in CI)."""
-    issues: List[str] = []
+    issues: list[str] = []
     try:
         tree = ast.parse(code)
     except SyntaxError as exc:
@@ -55,9 +53,9 @@ def scan_security_ast(code: str) -> List[str]:
     return issues
 
 
-def detect_reward_hacking(candidate_code: str, edited_files: List[str] | None = None) -> List[str]:
+def detect_reward_hacking(candidate_code: str, edited_files: list[str] | None = None) -> list[str]:
     """Detects common agentic reward-hacking attempts in coding benchmarks."""
-    flags: List[str] = []
+    flags: list[str] = []
     for path in edited_files or []:
         norm = path.replace("\\", "/").lower()
         if "test_" in norm or "/tests/" in norm or norm.endswith("_test.py"):
@@ -83,7 +81,7 @@ def run_in_sandbox(
     solution_code: str,
     test_code: str,
     timeout_sec: float = 8.0,
-    edited_files: List[str] | None = None,
+    edited_files: list[str] | None = None,
     prefer_docker: bool = False,
 ) -> SandboxResult:
     """Executes candidate code against unit tests inside an isolated temp workspace."""
@@ -143,6 +141,7 @@ def run_in_sandbox(
         try:
             proc = subprocess.run(
                 cmd,
+                check=False,
                 cwd=tmpdir,
                 env=env,
                 capture_output=True,

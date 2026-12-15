@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -23,7 +23,6 @@ from aegis_trust.gateway import (
     WorkerState,
 )
 from aegis_trust.memory_engine import TemporalRelationalMemory
-
 
 SHARED_SYSTEM_PREFIX = (
     "You are an autonomous Python security & systems coding agent. "
@@ -118,13 +117,25 @@ def main() -> None:
     cost_reduction = (1.0 - cascade["total_cost_usd"] / baseline["total_cost_usd"]) * 100.0
 
     print("=== AegisTrust Benchmark Report (Simulated Local Backend) ===")
-    print(f"Always-Teacher Baseline : TTFT P50={baseline['ttft_p50_ms']}ms | P95={baseline['total_p95_ms']}ms | Cost=${baseline['total_cost_usd']}")
-    print(f"Radix-Cascade Gateway   : TTFT P50={cascade['ttft_p50_ms']}ms | P95={cascade['total_p95_ms']}ms | Cost=${cascade['total_cost_usd']} | CacheHit={cascade['cache_hit_rate']} | Esc={cascade['escalation_rate']}")
-    print(f"Observed Delta          : TTFT P50 -{ttft_reduction:.1f}% | Cost -{cost_reduction:.1f}%")
-    print(f"Sandbox Clean/Hack      : clean_passed={clean_sbx.passed} | hack_blocked={not hack_sbx.passed} ({hack_sbx.reward_hacking_flags})")
+    print(
+        f"Always-Teacher Baseline : TTFT P50={baseline['ttft_p50_ms']}ms | P95={baseline['total_p95_ms']}ms | Cost=${baseline['total_cost_usd']}"
+    )
+    print(
+        f"Radix-Cascade Gateway   : TTFT P50={cascade['ttft_p50_ms']}ms | P95={cascade['total_p95_ms']}ms | Cost=${cascade['total_cost_usd']} | CacheHit={cascade['cache_hit_rate']} | Esc={cascade['escalation_rate']}"
+    )
+    print(
+        f"Observed Delta          : TTFT P50 -{ttft_reduction:.1f}% | Cost -{cost_reduction:.1f}%"
+    )
+    print(
+        f"Sandbox Clean/Hack      : clean_passed={clean_sbx.passed} | hack_blocked={not hack_sbx.passed} ({hack_sbx.reward_hacking_flags})"
+    )
     print(f"Temporal Memory         : t=150->{old_hits[0][0].obj} | t=250->{new_hits[0][0].obj}")
-    print(f"Judge / Eval Metrics    : winner={judge_res.winner} (consistent={judge_res.position_consistent}) | kappa={kappa} | context_rot_retention={rot}")
-    print(f"Continual Promotion Gate: promote={gate['promote']} | target_lcb90={gate['target_lcb_90']} | anchor_lcb90={gate['anchor_lcb_90']}")
+    print(
+        f"Judge / Eval Metrics    : winner={judge_res.winner} (consistent={judge_res.position_consistent}) | kappa={kappa} | context_rot_retention={rot}"
+    )
+    print(
+        f"Continual Promotion Gate: promote={gate['promote']} | target_lcb90={gate['target_lcb_90']} | anchor_lcb90={gate['anchor_lcb_90']}"
+    )
 
 
 if __name__ == "__main__":

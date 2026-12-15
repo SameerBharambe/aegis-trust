@@ -8,3 +8,7 @@ dist/
 build/
 artifacts/
 .env
+
+.coverage
+coverage.xml
+htmlcov/

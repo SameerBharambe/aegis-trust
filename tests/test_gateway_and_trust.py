@@ -1,3 +1,4 @@
+import pytest
 from pydantic import BaseModel
 
 from aegis_trust.gateway import (
@@ -46,11 +47,8 @@ def test_circuit_breaker_rate_limiter_and_outbox() -> None:
     cb = CircuitBreaker(failure_threshold=2, recovery_timeout_sec=60.0)
     cb.record_failure()
     cb.record_failure()
-    try:
+    with pytest.raises(CircuitBreakerOpenError):
         cb.before_call()
-        assert False, "Expected CircuitBreakerOpenError"
-    except CircuitBreakerOpenError:
-        pass
 
     limiter = TokenBucketLimiter(rate_per_sec=1.0, burst_capacity=2)
     assert limiter.allow("t1") is True

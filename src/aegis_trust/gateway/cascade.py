@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import re
 import time
-from typing import Any, Dict, Optional, Protocol, Type
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -34,9 +34,8 @@ class InferenceBackend(Protocol):
         model: str,
         prompt: str,
         cache_hit: bool,
-        schema_json: Optional[Dict[str, Any]] = None,
-    ) -> ModelResponse:
-        ...
+        schema_json: dict[str, Any] | None = None,
+    ) -> ModelResponse: ...
 
 
 class OpenAICompatibleBackend:
@@ -52,14 +51,14 @@ class OpenAICompatibleBackend:
         model: str,
         prompt: str,
         cache_hit: bool,
-        schema_json: Optional[Dict[str, Any]] = None,
+        schema_json: dict[str, Any] | None = None,
     ) -> ModelResponse:
         url = f"{endpoint.rstrip('/')}/v1/chat/completions"
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.0,
@@ -112,19 +111,29 @@ class SimulatedLocalBackend:
         model: str,
         prompt: str,
         cache_hit: bool,
-        schema_json: Optional[Dict[str, Any]] = None,
+        schema_json: dict[str, Any] | None = None,
     ) -> ModelResponse:
         is_teacher = "teacher" in endpoint or "32b" in model.lower() or "70b" in model.lower()
         p_tok = max(8, len(prompt.split()))
         # Warm KV-cache avoids re-prefilling shared prefixes -> lower TTFT.
-        prefill_ms = (4.5 if cache_hit else 24.0) + (0.04 * p_tok if not cache_hit else 0.005 * p_tok)
+        prefill_ms = (4.5 if cache_hit else 24.0) + (
+            0.04 * p_tok if not cache_hit else 0.005 * p_tok
+        )
         if is_teacher:
             prefill_ms *= 1.9
 
         lower = prompt.lower()
         hard_task = any(
             k in lower
-            for k in ("concurrency", "deadlock", "sql injection", "exploit", "race", "crypto", "hard")
+            for k in (
+                "concurrency",
+                "deadlock",
+                "sql injection",
+                "exploit",
+                "race",
+                "crypto",
+                "hard",
+            )
         )
         # Simulated confidence drops for student on hard tasks.
         conf = 0.93 if is_teacher else (0.54 if hard_task else 0.89)
@@ -163,8 +172,8 @@ class SimulatedLocalBackend:
 
 
 def validate_constrained_output(
-    raw_text: str, model_cls: Type[BaseModel]
-) -> tuple[bool, Optional[BaseModel], Optional[str]]:
+    raw_text: str, model_cls: type[BaseModel]
+) -> tuple[bool, BaseModel | None, str | None]:
     """Validates JSON/Pydantic schema compliance (extracting fenced JSON if needed)."""
     cleaned = raw_text.strip()
     if cleaned.startswith("```"):
@@ -188,7 +197,15 @@ class CascadeResult:
 class SpeculativeCascadeExecutor:
     """Executes pre-cascade complexity + confidence-gated Student -> Teacher cascade."""
 
-    _HARD_SIGNALS = ("concurrency", "deadlock", "sql injection", "exploit", "race", "crypto", "hard")
+    _HARD_SIGNALS = (
+        "concurrency",
+        "deadlock",
+        "sql injection",
+        "exploit",
+        "race",
+        "crypto",
+        "hard",
+    )
 
     def __init__(
         self,
@@ -205,7 +222,7 @@ class SpeculativeCascadeExecutor:
         self.teacher_model = teacher_model
         self.confidence_threshold = confidence_threshold
         self.enable_pre_cascade = enable_pre_cascade
-        self._breakers: Dict[str, CircuitBreaker] = {}
+        self._breakers: dict[str, CircuitBreaker] = {}
 
     @classmethod
     def should_bypass_student(cls, prompt: str) -> bool:
@@ -228,7 +245,7 @@ class SpeculativeCascadeExecutor:
         tier: str,
         model: str,
         prompt: str,
-        schema_cls: Optional[Type[BaseModel]],
+        schema_cls: type[BaseModel] | None,
     ) -> tuple[ModelResponse, RouteDecision]:
         decision = self.router.select_worker(prompt, tier=tier)
         wid = decision.worker.worker_id
@@ -255,7 +272,7 @@ class SpeculativeCascadeExecutor:
     def run(
         self,
         prompt: str,
-        schema_cls: Optional[Type[BaseModel]] = None,
+        schema_cls: type[BaseModel] | None = None,
         force_teacher: bool = False,
     ) -> CascadeResult:
         if force_teacher or (self.enable_pre_cascade and self.should_bypass_student(prompt)):

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
-from typing import List
 
 
 @dataclass(frozen=True)
@@ -17,10 +16,10 @@ class CodeSymbol:
     docstring: str
 
 
-def extract_ast_symbols(source: str) -> List[CodeSymbol]:
+def extract_ast_symbols(source: str) -> list[CodeSymbol]:
     """Extracts structural AST symbols so agents retrieve whole functions instead of naive chunks."""
     tree = ast.parse(source)
-    symbols: List[CodeSymbol] = []
+    symbols: list[CodeSymbol] = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             args = [a.arg for a in node.args.args]

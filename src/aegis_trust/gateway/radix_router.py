@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import hashlib
 import threading
-from typing import Dict, List, Optional, Tuple
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -28,9 +27,9 @@ class WorkerState:
 
 @dataclass
 class _RadixNode:
-    children: Dict[str, "_RadixNode"] = field(default_factory=dict)
+    children: dict[str, _RadixNode] = field(default_factory=dict)
     edge_label: str = ""
-    affinity_workers: List[str] = field(default_factory=list)
+    affinity_workers: list[str] = field(default_factory=list)
     hit_count: int = 0
 
 
@@ -56,7 +55,7 @@ class RadixPrefixRouter:
         self.block_size = max(1, block_size)
         self.max_affinity_per_node = max(1, max_affinity_per_node)
         self._root = _RadixNode()
-        self._workers: Dict[str, WorkerState] = {}
+        self._workers: dict[str, WorkerState] = {}
         self._lock = threading.RLock()
 
     def register_worker(self, worker: WorkerState) -> None:
@@ -68,7 +67,7 @@ class RadixPrefixRouter:
             if worker_id in self._workers:
                 self._workers[worker_id].healthy = healthy
 
-    def _chunk_prompt(self, prompt: str) -> List[str]:
+    def _chunk_prompt(self, prompt: str) -> list[str]:
         tokens = prompt.strip().split()
         if not tokens:
             return ["<empty>"]
@@ -78,14 +77,14 @@ class RadixPrefixRouter:
         ]
 
     @staticmethod
-    def _prefix_hash(chunks: List[str]) -> str:
+    def _prefix_hash(chunks: list[str]) -> str:
         joined = "\n".join(chunks).encode("utf-8")
         return hashlib.sha256(joined).hexdigest()[:16]
 
-    def _find_longest_prefix(self, chunks: List[str]) -> Tuple[_RadixNode, int]:
+    def _find_longest_prefix(self, chunks: list[str]) -> tuple[_RadixNode, int]:
         node = self._root
         matched_blocks = 0
-        deepest_with_affinity: Optional[Tuple[_RadixNode, int]] = None
+        deepest_with_affinity: tuple[_RadixNode, int] | None = None
 
         for idx, chunk in enumerate(chunks):
             matched_child = None
@@ -104,7 +103,7 @@ class RadixPrefixRouter:
             return deepest_with_affinity
         return node, matched_blocks
 
-    def _insert_affinity(self, chunks: List[str], worker_id: str) -> None:
+    def _insert_affinity(self, chunks: list[str], worker_id: str) -> None:
         node = self._root
         for chunk in chunks:
             if chunk not in node.children:
@@ -118,9 +117,7 @@ class RadixPrefixRouter:
 
     def select_worker(self, prompt: str, tier: str = "student") -> RouteDecision:
         with self._lock:
-            candidates = [
-                w for w in self._workers.values() if w.tier == tier and w.healthy
-            ]
+            candidates = [w for w in self._workers.values() if w.tier == tier and w.healthy]
             if not candidates:
                 raise RuntimeError(f"No healthy workers registered for tier={tier!r}")
 
@@ -167,7 +164,7 @@ class RadixPrefixRouter:
             if worker and worker.active_requests > 0:
                 worker.active_requests -= 1
 
-    def stats(self) -> Dict[str, dict]:
+    def stats(self) -> dict[str, dict]:
         with self._lock:
             return {
                 wid: {
@@ -176,9 +173,7 @@ class RadixPrefixRouter:
                     "active_requests": w.active_requests,
                     "total_routed": w.total_routed,
                     "cache_hits": w.cache_hits,
-                    "hit_rate": round(w.cache_hits / w.total_routed, 4)
-                    if w.total_routed
-                    else 0.0,
+                    "hit_rate": round(w.cache_hits / w.total_routed, 4) if w.total_routed else 0.0,
                 }
                 for wid, w in self._workers.items()
             }

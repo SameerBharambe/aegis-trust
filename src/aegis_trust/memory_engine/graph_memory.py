@@ -2,21 +2,33 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
 import re
 import threading
 import time
-from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
-
+from dataclasses import dataclass, field
+from typing import Any
 
 _STOPWORDS = {
-    "the", "is", "at", "of", "on", "and", "a", "an", "to", "in", "for", "with", "by", "as"
+    "the",
+    "is",
+    "at",
+    "of",
+    "on",
+    "and",
+    "a",
+    "an",
+    "to",
+    "in",
+    "for",
+    "with",
+    "by",
+    "as",
 }
 
 
-def _tokenize(text: str) -> Set[str]:
+def _tokenize(text: str) -> set[str]:
     return {
         t for t in re.findall(r"[a-z0-9_]+", text.lower()) if len(t) > 1 and t not in _STOPWORDS
     }
@@ -34,15 +46,13 @@ class TemporalRelationEdge:
     modality: str  # "code", "doc", "log", "image_meta", "audio_meta", "video_meta"
     confidence: float = 1.0
     valid_from: float = field(default_factory=time.time)
-    valid_to: Optional[float] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    valid_to: float | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def is_valid_at(self, ts: float) -> bool:
         if ts < self.valid_from:
             return False
-        if self.valid_to is not None and ts >= self.valid_to:
-            return False
-        return True
+        return not (self.valid_to is not None and ts >= self.valid_to)
 
 
 class TemporalRelationalMemory:
@@ -54,8 +64,8 @@ class TemporalRelationalMemory:
     """
 
     def __init__(self) -> None:
-        self._edges: List[TemporalRelationEdge] = []
-        self._adj: Dict[str, Set[str]] = {}
+        self._edges: list[TemporalRelationEdge] = []
+        self._adj: dict[str, set[str]] = {}
         self._lock = threading.RLock()
 
     def ingest_fact(
@@ -66,9 +76,9 @@ class TemporalRelationalMemory:
         obj: str,
         modality: str = "doc",
         confidence: float = 1.0,
-        ts: Optional[float] = None,
+        ts: float | None = None,
         supersede_existing: bool = True,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> TemporalRelationEdge:
         now = ts if ts is not None else time.time()
         with self._lock:
@@ -111,13 +121,13 @@ class TemporalRelationalMemory:
         self,
         namespace: str,
         query_text: str,
-        at_time: Optional[float] = None,
+        at_time: float | None = None,
         top_k: int = 5,
-        modality_filter: Optional[str] = None,
-    ) -> List[Tuple[TemporalRelationEdge, float]]:
+        modality_filter: str | None = None,
+    ) -> list[tuple[TemporalRelationEdge, float]]:
         ts = at_time if at_time is not None else time.time()
         q_tokens = _tokenize(query_text)
-        scored: List[Tuple[TemporalRelationEdge, float]] = []
+        scored: list[tuple[TemporalRelationEdge, float]] = []
 
         with self._lock:
             for edge in self._edges:
@@ -139,7 +149,7 @@ class TemporalRelationalMemory:
         scored.sort(key=lambda item: item[1], reverse=True)
         return scored[:top_k]
 
-    def mcp_tool_call(self, tool_name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    def mcp_tool_call(self, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         """Minimal MCP-compatible tool interface (memory.put / memory.search)."""
         if tool_name == "memory.put":
             edge = self.ingest_fact(

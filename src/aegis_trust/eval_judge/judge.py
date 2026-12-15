@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Callable, List, Sequence, Tuple
 
 import numpy as np
 
@@ -21,7 +21,7 @@ def position_swapped_judge(
     prompt: str,
     candidate_a: str,
     candidate_b: str,
-    scorer_fn: Callable[[str, str, str], Tuple[float, float]],
+    scorer_fn: Callable[[str, str, str], tuple[float, float]],
     length_penalty_alpha: float = 0.0005,
 ) -> PairwiseJudgeResult:
     """Runs A-vs-B and B-vs-A ordering to neutralize positional bias + applies length regularization."""
@@ -64,10 +64,9 @@ def cohens_kappa(labels_a: Sequence[int], labels_b: Sequence[int]) -> float:
         raise ValueError("Label sequences must be non-empty and equal length")
     n = len(labels_a)
     classes = sorted(set(labels_a) | set(labels_b))
-    po = sum(1 for x, y in zip(labels_a, labels_b) if x == y) / n
+    po = sum(1 for x, y in zip(labels_a, labels_b, strict=True) if x == y) / n
     pe = sum(
-        (sum(1 for x in labels_a if x == c) / n)
-        * (sum(1 for y in labels_b if y == c) / n)
+        (sum(1 for x in labels_a if x == c) / n) * (sum(1 for y in labels_b if y == c) / n)
         for c in classes
     )
     if abs(1.0 - pe) < 1e-12:
@@ -81,13 +80,11 @@ def paired_bootstrap_lower_bound(
     confidence: float = 0.90,
     n_resamples: int = 2000,
     seed: int = 42,
-) -> Tuple[float, float, bool]:
+) -> tuple[float, float, bool]:
     """Returns (mean_delta, one_sided_lcb, promote_allowed) via paired bootstrap."""
     if len(candidate_scores) != len(baseline_scores) or not candidate_scores:
         raise ValueError("Score arrays must be non-empty and equal length")
-    diffs = np.asarray(candidate_scores, dtype=float) - np.asarray(
-        baseline_scores, dtype=float
-    )
+    diffs = np.asarray(candidate_scores, dtype=float) - np.asarray(baseline_scores, dtype=float)
     rng = np.random.default_rng(seed)
     n = len(diffs)
     boot_means = np.empty(n_resamples, dtype=float)

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from enum import Enum
 import threading
 import time
-from typing import Any, Callable, Dict, Optional
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
 
 
 class CircuitState(str, Enum):
@@ -29,15 +30,13 @@ class TokenBucketLimiter:
     def __init__(self, rate_per_sec: float = 20.0, burst_capacity: int = 40) -> None:
         self.rate_per_sec = max(0.1, rate_per_sec)
         self.burst_capacity = max(1, burst_capacity)
-        self._buckets: Dict[str, tuple[float, float]] = {}
+        self._buckets: dict[str, tuple[float, float]] = {}
         self._lock = threading.Lock()
 
     def allow(self, tenant_id: str, tokens: float = 1.0) -> bool:
         now = time.monotonic()
         with self._lock:
-            avail, last_ts = self._buckets.get(
-                tenant_id, (float(self.burst_capacity), now)
-            )
+            avail, last_ts = self._buckets.get(tenant_id, (float(self.burst_capacity), now))
             elapsed = max(0.0, now - last_ts)
             avail = min(float(self.burst_capacity), avail + elapsed * self.rate_per_sec)
             if avail < tokens:
@@ -86,7 +85,7 @@ class CircuitBreaker:
 class OutboxRecord:
     idempotency_key: str
     status: str  # "pending", "completed", "failed"
-    response: Optional[Dict[str, Any]] = None
+    response: dict[str, Any] | None = None
     created_at: float = field(default_factory=time.time)
 
 
@@ -95,7 +94,7 @@ class IdempotencyOutbox:
 
     def __init__(self, ttl_sec: float = 3600.0) -> None:
         self.ttl_sec = ttl_sec
-        self._records: Dict[str, OutboxRecord] = {}
+        self._records: dict[str, OutboxRecord] = {}
         self._lock = threading.Lock()
 
     def _evict_expired(self) -> None:
@@ -105,8 +104,8 @@ class IdempotencyOutbox:
             del self._records[k]
 
     def execute_once(
-        self, key: Optional[str], fn: Callable[[], Dict[str, Any]]
-    ) -> tuple[Dict[str, Any], bool]:
+        self, key: str | None, fn: Callable[[], dict[str, Any]]
+    ) -> tuple[dict[str, Any], bool]:
         if not key:
             return fn(), False
 

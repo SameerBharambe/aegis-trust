@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
@@ -35,10 +35,10 @@ class InferenceRequest(BaseModel):
     tenant_id: str = "default"
     role: str = "developer"
     prompt: str
-    requested_tools: List[str] = Field(default_factory=lambda: ["read_docs"])
+    requested_tools: list[str] = Field(default_factory=lambda: ["read_docs"])
     enforce_schema: bool = False
     force_teacher: bool = False
-    idempotency_key: Optional[str] = None
+    idempotency_key: str | None = None
 
 
 class MemoryPutRequest(BaseModel):
@@ -47,20 +47,20 @@ class MemoryPutRequest(BaseModel):
     relation: str
     object: str
     modality: str = "code"
-    ts: Optional[float] = None
+    ts: float | None = None
 
 
 class MemoryQueryRequest(BaseModel):
     namespace: str = "default"
     query: str
-    at_time: Optional[float] = None
+    at_time: float | None = None
     top_k: int = 5
 
 
 class EvalSandboxRequest(BaseModel):
     solution_code: str
     test_code: str
-    edited_files: List[str] = Field(default_factory=list)
+    edited_files: list[str] = Field(default_factory=list)
 
 
 def create_app() -> FastAPI:
@@ -80,11 +80,11 @@ def create_app() -> FastAPI:
     memory = TemporalRelationalMemory()
 
     @app.get("/health")
-    def health() -> Dict[str, Any]:
+    def health() -> dict[str, Any]:
         return {"status": "ok", "workers": router.stats()}
 
     @app.post("/v1/inference")
-    def infer(req: InferenceRequest) -> Dict[str, Any]:
+    def infer(req: InferenceRequest) -> dict[str, Any]:
         if not limiter.allow(req.tenant_id):
             raise HTTPException(status_code=429, detail="Rate limit exceeded")
 
@@ -92,7 +92,7 @@ def create_app() -> FastAPI:
         if not policy.allowed:
             raise HTTPException(status_code=403, detail=policy.reason)
 
-        def _run_once() -> Dict[str, Any]:
+        def _run_once() -> dict[str, Any]:
             schema = StructuredCodeOutput if req.enforce_schema else None
             res = cascade.run(
                 policy.redacted_prompt, schema_cls=schema, force_teacher=req.force_teacher
@@ -102,7 +102,10 @@ def create_app() -> FastAPI:
                 content=res.response.content,
                 model=res.response.model,
                 trace_id=trace_id,
-                metadata={"pii_redactions": policy.pii_redactions, "tier": res.decision.worker.tier},
+                metadata={
+                    "pii_redactions": policy.pii_redactions,
+                    "tier": res.decision.worker.tier,
+                },
             )
             telemetry.record(
                 TraceEvent(
@@ -144,15 +147,15 @@ def create_app() -> FastAPI:
         return payload
 
     @app.post("/v1/memory/put")
-    def memory_put(req: MemoryPutRequest) -> Dict[str, Any]:
+    def memory_put(req: MemoryPutRequest) -> dict[str, Any]:
         return memory.mcp_tool_call("memory.put", req.model_dump())
 
     @app.post("/v1/memory/search")
-    def memory_search(req: MemoryQueryRequest) -> Dict[str, Any]:
+    def memory_search(req: MemoryQueryRequest) -> dict[str, Any]:
         return memory.mcp_tool_call("memory.search", req.model_dump())
 
     @app.post("/v1/eval/sandbox")
-    def eval_sandbox(req: EvalSandboxRequest) -> Dict[str, Any]:
+    def eval_sandbox(req: EvalSandboxRequest) -> dict[str, Any]:
         res = run_in_sandbox(
             solution_code=req.solution_code,
             test_code=req.test_code,
@@ -169,14 +172,14 @@ def create_app() -> FastAPI:
         }
 
     @app.get("/v1/telemetry/summary")
-    def telemetry_summary() -> Dict[str, Any]:
+    def telemetry_summary() -> dict[str, Any]:
         return {
             "summary": telemetry.summary(),
             "recent_spans": telemetry.recent_otel_spans(limit=20),
         }
 
     @app.post("/v1/ast/symbols")
-    def ast_symbols(payload: Dict[str, str]) -> Dict[str, Any]:
+    def ast_symbols(payload: dict[str, str]) -> dict[str, Any]:
         syms = extract_ast_symbols(payload.get("source", ""))
         return {
             "symbols": [

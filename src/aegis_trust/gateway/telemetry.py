@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
 import threading
 import time
-from typing import Any, Dict, List
 import uuid
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
 import numpy as np
-from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
@@ -41,7 +40,7 @@ class _InMemoryOTelExporter(SpanExporter):
 
     def __init__(self, max_spans: int = 2000) -> None:
         self.max_spans = max_spans
-        self.spans: List[Dict[str, Any]] = []
+        self.spans: list[dict[str, Any]] = []
         self._lock = threading.Lock()
 
     def export(self, spans) -> SpanExportResult:  # type: ignore[override]
@@ -75,7 +74,7 @@ class TelemetryCollector:
         self._exporter = _InMemoryOTelExporter()
         self._provider.add_span_processor(SimpleSpanProcessor(self._exporter))
         self._tracer = self._provider.get_tracer(service_name)
-        self._events: List[TraceEvent] = []
+        self._events: list[TraceEvent] = []
         self._lock = threading.Lock()
 
     def record(self, event: TraceEvent) -> None:
@@ -101,14 +100,14 @@ class TelemetryCollector:
     def new_trace_id() -> str:
         return uuid.uuid4().hex[:16]
 
-    def recent_events(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def recent_events(self, limit: int = 50) -> list[dict[str, Any]]:
         with self._lock:
             return [asdict(e) for e in self._events[-limit:]]
 
-    def recent_otel_spans(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def recent_otel_spans(self, limit: int = 50) -> list[dict[str, Any]]:
         return self._exporter.spans[-limit:]
 
-    def summary(self) -> Dict[str, Any]:
+    def summary(self) -> dict[str, Any]:
         with self._lock:
             if not self._events:
                 return {"count": 0}
@@ -120,15 +119,11 @@ class TelemetryCollector:
                 "count": n,
                 "cache_hit_rate": round(sum(e.cache_hit for e in self._events) / n, 4),
                 "escalation_rate": round(sum(e.escalated for e in self._events) / n, 4),
-                "schema_valid_rate": round(
-                    sum(e.schema_valid for e in self._events) / n, 4
-                ),
+                "schema_valid_rate": round(sum(e.schema_valid for e in self._events) / n, 4),
                 "ttft_p50_ms": round(float(np.percentile(ttfts, 50)), 2),
                 "ttft_p95_ms": round(float(np.percentile(ttfts, 95)), 2),
                 "tpot_p50_ms": round(float(np.percentile(tpots, 50)), 2),
                 "total_p95_ms": round(float(np.percentile(totals, 95)), 2),
                 "total_p99_ms": round(float(np.percentile(totals, 99)), 2),
-                "total_cost_usd": round(
-                    sum(e.estimated_cost_usd for e in self._events), 6
-                ),
+                "total_cost_usd": round(sum(e.estimated_cost_usd for e in self._events), 6),
             }
