@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: aegis-trust-control-plane
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: AEGIS_LEDGER_PATH
+        value: /tmp/aegis_ledger.db
+      - key: AEGIS_CORS_ORIGINS
+        value: "*"

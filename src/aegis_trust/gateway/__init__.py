@@ -1,5 +1,6 @@
 from .cascade import (
     CascadeResult,
+    HybridFallbackBackend,
     ModelResponse,
     OpenAICompatibleBackend,
     SimulatedLocalBackend,
@@ -23,6 +24,7 @@ __all__ = [
     "CircuitBreaker",
     "CircuitBreakerOpenError",
     "CircuitState",
+    "HybridFallbackBackend",
     "IdempotencyOutbox",
     "ModelResponse",
     "OpenAICompatibleBackend",

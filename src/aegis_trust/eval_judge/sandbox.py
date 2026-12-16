@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import math
 import os
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 
+_DANGEROUS_IMPORTS = {"os", "subprocess", "socket", "ctypes", "shutil", "pickle"}
 _DANGEROUS_CALLS = {
     ("os", "system"),
     ("subprocess", "Popen"),
@@ -39,7 +41,16 @@ def scan_security_ast(code: str) -> list[str]:
         return [f"SyntaxError: {exc}"]
 
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root in _DANGEROUS_IMPORTS:
+                    issues.append(f"Restricted module import: {alias.name} at line {node.lineno}")
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            root = node.module.split(".")[0]
+            if root in _DANGEROUS_IMPORTS:
+                issues.append(f"Restricted module import: {node.module} at line {node.lineno}")
+        elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in _DANGEROUS_BUILTINS:
                 issues.append(f"Unsafe builtin call: {node.func.id}() at line {node.lineno}")
             elif isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
@@ -88,13 +99,13 @@ def run_in_sandbox(
     security_issues = scan_security_ast(solution_code)
     hacking_flags = detect_reward_hacking(solution_code, edited_files=edited_files)
 
-    if hacking_flags:
+    if security_issues or hacking_flags:
         return SandboxResult(
             passed=False,
             exit_code=2,
             security_issues=security_issues,
             reward_hacking_flags=hacking_flags,
-            stderr="Blocked: reward hacking detected.",
+            stderr="Blocked by static AST / anti-tampering guard before execution.",
             backend_used="static_guard",
         )
 
@@ -138,16 +149,39 @@ def run_in_sandbox(
         for safe_var in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC", "PATHEXT"):
             if safe_var in os.environ:
                 env[safe_var] = os.environ[safe_var]
+
+        def _posix_limits() -> None:
+            if sys.platform == "win32":
+                return
+            import resource
+
+            cpu_cap = max(2, int(math.ceil(timeout_sec)))
+            resource.setrlimit(resource.RLIMIT_CPU, (cpu_cap, cpu_cap))
+            mem_bytes = 256 * 1024 * 1024
+            resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
+
         try:
-            proc = subprocess.run(
-                cmd,
-                check=False,
-                cwd=tmpdir,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=timeout_sec,
-            )
+            if sys.platform != "win32" and backend == "subprocess":
+                proc = subprocess.run(
+                    cmd,
+                    check=False,
+                    cwd=tmpdir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_sec,
+                    preexec_fn=_posix_limits,
+                )
+            else:
+                proc = subprocess.run(
+                    cmd,
+                    check=False,
+                    cwd=tmpdir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_sec,
+                )
             passed = proc.returncode == 0 and not security_issues
             return SandboxResult(
                 passed=passed,

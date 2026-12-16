@@ -3,14 +3,14 @@
 [![CI](https://github.com/SameerBharambe/aegis-trust/actions/workflows/ci.yml/badge.svg)](https://github.com/SameerBharambe/aegis-trust/actions/workflows/ci.yml)
 [![Interactive Architecture](https://img.shields.io/badge/GitDiagram-Interactive_Map-38BDF8.svg)](https://gitdiagram.com/SameerBharambe/aegis-trust)
 [![License: Evaluation Only](https://img.shields.io/badge/License-All_Rights_Reserved_(Eval_Only)-red.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/pytest-12%20passed-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-13%20passed-brightgreen.svg)](tests/)
 [![Security: Bandit](https://img.shields.io/badge/security-bandit%200%20issues-brightgreen.svg)](.github/workflows/ci.yml)
 
 **Faster, cheaper, verifiable AI inference.** Cuts repeat wait time nearly in half, lowers LLM compute cost by 67%, blocks stale knowledge and unsafe generated code, and prevents fine-tuned models from forgetting old skills.
 
 > **Connected AI Systems Portfolio:** [`OmniNano-X`](https://github.com/SameerBharambe/omni-nano-x) *(Train, Distill & Kernels)* $\to$ **`AegisTrust`** *(Serve, Guard, RAG & Align)* $\to$ [`CausalStream`](https://github.com/SameerBharambe/causal-stream) *(C++20 Stream, Causal OPE & Rank)*
 
-| Subsystem Status | `RadixPrefixRouter: Active` · `SQLite WAL: Durable` · `Hybrid RRF: 0.8833` · `Judge kappa: 0.75` · `Pytest: 12/12` |
+| Subsystem Status | `RadixPrefixRouter: Active` · `SQLite WAL: Durable` · `Glass-Box UI: 2 Tabs` · `Hybrid RRF: 0.8833` · `Pytest: 13/13` |
 | :--- | :--- |
 
 ![AegisTrust Product Walkthrough](docs/media/demo-preview.gif)
@@ -117,6 +117,14 @@ uv run python benchmarks/run_rag_ablation.py
 uv run python benchmarks/run_public_eval.py --max-docs 600 --max-queries 100
 uv run uvicorn aegis_trust.app:app --reload
 ```
+
+### Zero-Cost Glass-Box Web Control Plane (`frontend/` + `render.yaml`)
+- **Single-URL Local Preview (`uvicorn` serves built React UI at `/` & `/dashboard`):**
+  ```bash
+  cd frontend && npm install && npm run build && cd ..
+  uv run uvicorn aegis_trust.app:app --host 0.0.0.0 --port 8000
+  ```
+- **Free Cloud Split (`$0/mo`):** Deploy static [`frontend/`](frontend/vercel.json) on **Vercel / Cloudflare Pages** and multi-stage [`Dockerfile`](Dockerfile) via [`render.yaml`](render.yaml) on **Render Free Tier** (automatic fallback engine activates when unkeyed or rate-limited).
 
 ### Live Inference Benchmark (Optional Free API Tier)
 ```powershell

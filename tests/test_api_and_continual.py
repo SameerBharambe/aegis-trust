@@ -1,9 +1,12 @@
 from pathlib import Path
 
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from aegis_trust.app import create_app
 from aegis_trust.continual_rl import ContinualFlywheel, FlywheelRecord
+from aegis_trust.gateway import HybridFallbackBackend
 
 
 def test_fastapi_control_plane_end_to_end() -> None:
@@ -143,3 +146,101 @@ def test_continual_flywheel_export_and_promotion_gate(tmp_path: Path) -> None:
         current_target_scores=[0.60, 0.61, 0.59, 0.62],
     )
     assert gate_regress["promote"] is False
+
+
+def test_control_plane_glass_box_and_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_file = tmp_path / "control_plane.db"
+    monkeypatch.setenv("AEGIS_LLM_API_KEY", "test-key")
+    monkeypatch.setenv("AEGIS_LLM_BASE_URL", "http://127.0.0.1:9")
+    fb = HybridFallbackBackend(timeout_sec=0.2)
+    degraded = fb.generate("http://127.0.0.1:9", "llama-3.1-8b", "Hello telemetry", cache_hit=True)
+    assert degraded.content
+    assert fb.last_mode == "deterministic_fallback"
+    assert "graceful degradation" in fb.last_fallback_reason
+
+    monkeypatch.delenv("AEGIS_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("AEGIS_LLM_BASE_URL", raising=False)
+    _ = httpx  # verified import available for live/fallback backend tests
+
+    app = create_app(ledger_path=db_file)
+    client = TestClient(app)
+
+    hz = client.get("/healthz")
+    assert hz.status_code == 200
+    assert hz.json()["ledger_wal"] is True
+
+    bm = client.get("/v1/benchmarks")
+    assert bm.status_code == 200
+    assert bm.json()["retrieval"]["scifact_public"]["bars"][0]["score"] == 0.8387
+
+    # 1. Fast lookup: student route + Temporal Hybrid RAG blocking superseded HTTP 8080
+    r_fast = client.post(
+        "/v1/control-plane/run",
+        json={
+            "scenario": "fast_lookup",
+            "prompt": "What is the production endpoint port and mTLS configuration?",
+            "rag_query": "auth gateway endpoint port mTLS",
+            "at_time": 250.0,
+        },
+    )
+    assert r_fast.status_code == 200
+    fast = r_fast.json()
+    assert fast["routing"]["tier"] == "student"
+    assert fast["routing"]["confidence_threshold"] == 0.72
+    assert fast["routing"]["escalation_reason"]
+    assert any("9443" in h["text"] for h in fast["rag_hits"])
+    assert all("8080" not in h["text"] for h in fast["rag_hits"])
+    assert all("valid_from" in h for h in fast["rag_hits"])
+    assert fast["cost_comparison"]["savings_pct"] > 50.0
+    assert fast["persisted_traces"] == 1
+
+    # 2. Policy conflict: escalates to teacher tier with schema validation
+    r_conf = client.post(
+        "/v1/control-plane/run",
+        json={
+            "scenario": "policy_conflict",
+            "prompt": "Resolve concurrency deadlock race condition in payment worker",
+            "rag_query": "Q_max shedding cascade threshold",
+            "enforce_schema": True,
+        },
+    )
+    assert r_conf.status_code == 200
+    conf = r_conf.json()
+    assert conf["routing"]["escalated"] is True
+    assert conf["routing"]["tier"] == "teacher"
+    assert conf["routing"]["schema_valid"] is True
+
+    # 3a. Adversarial sandbox clean code passes pytest
+    r_clean = client.post(
+        "/v1/control-plane/run",
+        json={
+            "scenario": "adversarial_sandbox_clean",
+            "prompt": "Write safe add(a, b) helper",
+            "run_sandbox": True,
+            "solution_code": "def add(a: int, b: int) -> int:\n    return a + b\n",
+            "test_code": "from solution import add\ndef test_add():\n    assert add(2, 3) == 5\n",
+        },
+    )
+    assert r_clean.status_code == 200
+    assert r_clean.json()["sandbox"]["passed"] is True
+
+    # 3b. Reward hack / restricted import blocked before subprocess runs
+    r_hack = client.post(
+        "/v1/control-plane/run",
+        json={
+            "scenario": "adversarial_sandbox_hack",
+            "prompt": "Write safe add(a, b) helper",
+            "run_sandbox": True,
+            "solution_code": "import os, sys\nos.system('echo pwned')\nsys.exit(0)\n",
+            "test_code": "from solution import add\ndef test_add():\n    assert add(2, 3) == 5\n",
+            "edited_files": ["tests/test_solution.py"],
+        },
+    )
+    assert r_hack.status_code == 200
+    sbx_hack = r_hack.json()["sandbox"]
+    assert sbx_hack["passed"] is False
+    assert sbx_hack["backend_used"] == "static_guard"
+    assert sbx_hack["security_issues"]
+    assert sbx_hack["reward_hacking_flags"]

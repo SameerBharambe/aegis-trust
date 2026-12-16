@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -175,6 +176,83 @@ class SimulatedLocalBackend:
             ttft_ms=round(prefill_ms, 3),
             tpot_ms=round(tpot_ms, 3),
             total_ms=round(total_ms, 3),
+        )
+
+
+_PROVIDER_ENDPOINTS = {
+    "GROQ_API_KEY": "https://api.groq.com/openai/v1",
+    "OPENROUTER_API_KEY": "https://openrouter.ai/api/v1",
+    "GEMINI_API_KEY": "https://generativelanguage.googleapis.com/v1beta/openai",
+}
+
+
+class HybridFallbackBackend:
+    """Routes to free OpenAI-compatible APIs when keyed, with deterministic local fallback on 429/errors."""
+
+    def __init__(self, timeout_sec: float = 12.0) -> None:
+        self._fallback = SimulatedLocalBackend()
+        self.last_mode = "deterministic_fallback"
+        self.last_fallback_reason = "No external API key configured"
+        self._live: OpenAICompatibleBackend | None = None
+        self._live_endpoint = ""
+
+        explicit_key = os.environ.get("AEGIS_LLM_API_KEY", "").strip()
+        explicit_url = os.environ.get("AEGIS_LLM_BASE_URL", "").strip()
+        if explicit_key and explicit_url:
+            self._live = OpenAICompatibleBackend(api_key=explicit_key, timeout_sec=timeout_sec)
+            self._live_endpoint = explicit_url
+            return
+
+        for env_key, base_url in _PROVIDER_ENDPOINTS.items():
+            key = os.environ.get(env_key, "").strip()
+            if key:
+                self._live = OpenAICompatibleBackend(api_key=key, timeout_sec=timeout_sec)
+                self._live_endpoint = base_url
+                return
+
+    @property
+    def configured_mode(self) -> str:
+        return "live_api" if self._live is not None else "deterministic_fallback"
+
+    def generate(
+        self,
+        endpoint: str,
+        model: str,
+        prompt: str,
+        cache_hit: bool,
+        schema_json: dict[str, Any] | None = None,
+    ) -> ModelResponse:
+        if self._live is not None and self._live_endpoint:
+            try:
+                resp = self._live.generate(
+                    endpoint=self._live_endpoint,
+                    model=model,
+                    prompt=prompt,
+                    cache_hit=cache_hit,
+                    schema_json=schema_json,
+                )
+                self.last_mode = "live_api"
+                self.last_fallback_reason = ""
+                return resp
+            except Exception as exc:
+                self.last_mode = "deterministic_fallback"
+                self.last_fallback_reason = f"{type(exc).__name__}: graceful degradation"
+                return self._fallback.generate(
+                    endpoint=endpoint,
+                    model=model,
+                    prompt=prompt,
+                    cache_hit=cache_hit,
+                    schema_json=schema_json,
+                )
+
+        self.last_mode = "deterministic_fallback"
+        self.last_fallback_reason = "No external API key configured"
+        return self._fallback.generate(
+            endpoint=endpoint,
+            model=model,
+            prompt=prompt,
+            cache_hit=cache_hit,
+            schema_json=schema_json,
         )
 
 
