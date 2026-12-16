@@ -157,7 +157,7 @@ def run_in_sandbox(
 
             cpu_cap = max(2, int(math.ceil(timeout_sec)))
             resource.setrlimit(resource.RLIMIT_CPU, (cpu_cap, cpu_cap))
-            mem_bytes = 256 * 1024 * 1024
+            mem_bytes = 768 * 1024 * 1024
             resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
 
         try:

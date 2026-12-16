@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -93,18 +94,18 @@ class JudgePairRequest(BaseModel):
 
 class ControlPlaneRunRequest(BaseModel):
     scenario: str = "fast_lookup"
-    tenant_id: str = "demo"
-    role: str = "developer"
-    prompt: str
-    rag_query: str = ""
-    rag_namespace: str = "ops"
+    tenant_id: str = Field(default="demo", max_length=64)
+    role: str = Field(default="developer", max_length=32)
+    prompt: str = Field(..., max_length=4000)
+    rag_query: str = Field(default="", max_length=500)
+    rag_namespace: str = Field(default="ops", max_length=64)
     at_time: float | None = 250.0
     force_teacher: bool = False
     enforce_schema: bool = False
     run_sandbox: bool = False
-    solution_code: str = ""
-    test_code: str = ""
-    edited_files: list[str] = Field(default_factory=list)
+    solution_code: str = Field(default="", max_length=8000)
+    test_code: str = Field(default="", max_length=8000)
+    edited_files: list[str] = Field(default_factory=list, max_length=20)
 
 
 def _seed_control_plane_corpus(rag: HybridRAGPipeline) -> None:
@@ -145,8 +146,15 @@ def create_app(ledger_path: str | Path | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    default_ledger = (
+        str(Path(tempfile.gettempdir()) / "aegis_ledger.db")
+        if os.environ.get("VERCEL")
+        else ":memory:"
+    )
     resolved_ledger = (
-        ledger_path if ledger_path is not None else os.environ.get("AEGIS_LEDGER_PATH", ":memory:")
+        ledger_path
+        if ledger_path is not None
+        else os.environ.get("AEGIS_LEDGER_PATH", default_ledger)
     )
     router = RadixPrefixRouter(block_size=8)
     router.register_worker(WorkerState("student-1", "http://student-1.local", tier="student"))
@@ -156,6 +164,7 @@ def create_app(ledger_path: str | Path | None = None) -> FastAPI:
     backend = HybridFallbackBackend()
     cascade = SpeculativeCascadeExecutor(router=router, backend=backend)
     limiter = TokenBucketLimiter(rate_per_sec=50.0, burst_capacity=100)
+    ip_limiter = TokenBucketLimiter(rate_per_sec=10.0 / 60.0, burst_capacity=15)
     outbox = IdempotencyOutbox()
     telemetry = TelemetryCollector()
     ledger = SQLiteTraceLedger(db_path=resolved_ledger)
@@ -400,7 +409,15 @@ def create_app(ledger_path: str | Path | None = None) -> FastAPI:
         }
 
     @app.post("/v1/control-plane/run")
-    def control_plane_run(req: ControlPlaneRunRequest) -> dict[str, Any]:
+    def control_plane_run(req: ControlPlaneRunRequest, request: Request) -> dict[str, Any]:
+        xff = request.headers.get("x-forwarded-for", "")
+        client_ip = (
+            xff.split(",")[0].strip()
+            if xff
+            else (request.client.host if request.client else "unknown")
+        )
+        if not ip_limiter.allow(f"ip:{client_ip}"):
+            raise HTTPException(status_code=429, detail="Per-IP rate limit exceeded (10 req/min)")
         if not limiter.allow(req.tenant_id):
             raise HTTPException(status_code=429, detail="Rate limit exceeded")
 

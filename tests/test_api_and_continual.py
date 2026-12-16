@@ -244,3 +244,15 @@ def test_control_plane_glass_box_and_fallback(
     assert sbx_hack["backend_used"] == "static_guard"
     assert sbx_hack["security_issues"]
     assert sbx_hack["reward_hacking_flags"]
+
+    # 4. Per-IP abuse rate limiter blocks bursts even when tenant_id rotates
+    hit_429 = False
+    for idx in range(20):
+        resp = client.post(
+            "/v1/control-plane/run",
+            json={"tenant_id": f"rotating-tenant-{idx}", "prompt": "Check port status"},
+        )
+        if resp.status_code == 429:
+            hit_429 = True
+            break
+    assert hit_429 is True
