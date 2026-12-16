@@ -30,7 +30,7 @@ When teams deploy AI assistants in production, four costly problems show up imme
 | **Inference Cost (`40` reqs)** | Always Frontier (`$0.00168`) | Confidence Cascade | **`$0.000546` (`-67.5%`)** | `0.95` KV hit, `0.25` esc |
 | **Hot Burst Queue Stability** | Uncapped Pinning (`12` piled) | `RadixPrefixRouter (Q_max=4)` | **`4` max queued (`3x` flatter)** | 12 concurrent burst reqs |
 | **Outdated Docs Blocked** | Naive Search | Time-Aware Hybrid RRF | **`0` stale leaks, `0.8833` MRR@5** | vs `0.7200` BM25 / `0.8750` Dense |
-| **Safety & Code Verification** | Prompt-only check | AST + Sandbox + Swapped Judge | **Blocks `sys.exit(0)` & test edits** | `kappa = 0.75`, `11/11 pytest` |
+| **Safety & Code Verification** | Prompt-only check | AST + Sandbox + Swapped Judge | **Blocks `sys.exit(0)` & test edits** | `kappa = 0.75`, `12/12 pytest` |
 
 ---
 
