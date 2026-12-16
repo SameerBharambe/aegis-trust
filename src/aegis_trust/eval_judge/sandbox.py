@@ -145,7 +145,11 @@ def run_in_sandbox(
             cmd = [sys.executable, "-m", "pytest", "-p", "no:anyio", "-q", test_path]
             backend = "subprocess"
 
-        env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": tmpdir}
+        sys_paths = [p for p in sys.path if p and p != tmpdir]
+        env = {
+            "PATH": os.environ.get("PATH", ""),
+            "PYTHONPATH": os.pathsep.join([tmpdir, *sys_paths]),
+        }
         for safe_var in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC", "PATHEXT"):
             if safe_var in os.environ:
                 env[safe_var] = os.environ[safe_var]

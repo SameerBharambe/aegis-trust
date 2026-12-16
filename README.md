@@ -15,7 +15,7 @@
 
 ![AegisTrust Product Walkthrough](docs/media/demo-preview.gif)
 
-> **Interactive Assets & Deep Dives:** [**Live Web Demo (Vercel)**](https://aegis-trust-beta.vercel.app) · [Product Video (1080p MP4)](docs/media/showcase.mp4) · [5-Slide Architecture Deck (PDF)](docs/media/architecture-deck.pdf) · [Interactive Repo Map](https://gitdiagram.com/SameerBharambe/aegis-trust) · [Research Paper](docs/PAPER.md) · [`paper.tex`](docs/paper.tex) · [ADRs](docs/ARCHITECTURE.md)
+> **Interactive Assets & Deep Dives:** [**Live Web Demo (Vercel)**](https://aegis-trust-beta.vercel.app) · [**Live API Docs (FastAPI)**](https://aegis-trust-api.vercel.app/docs) · [Product Video (1080p MP4)](docs/media/showcase.mp4) · [5-Slide Architecture Deck (PDF)](docs/media/architecture-deck.pdf) · [Interactive Repo Map](https://gitdiagram.com/SameerBharambe/aegis-trust) · [Research Paper](docs/PAPER.md) · [`paper.tex`](docs/paper.tex) · [ADRs](docs/ARCHITECTURE.md)
 
 ---
 
@@ -36,7 +36,7 @@ When teams deploy AI assistants in production, four costly problems show up imme
 | **Inference Cost (`40` reqs)** | Always Frontier (`$0.00168`) | Confidence Cascade | **`$0.000546` (`-67.5%`)** | `0.95` KV hit, `0.25` esc |
 | **Hot Burst Queue Stability** | Uncapped Pinning (`12` piled) | `RadixPrefixRouter (Q_max=4)` | **`4` max queued (`3x` flatter)** | 12 concurrent burst reqs |
 | **Outdated Docs Blocked** | Naive Search | Time-Aware Hybrid RRF | **`0` stale leaks, `0.8833` MRR@5** | vs `0.7200` BM25 / `0.8750` Dense |
-| **Safety & Code Verification** | Prompt-only check | AST + Sandbox + Swapped Judge | **Blocks `sys.exit(0)` & test edits** | `kappa = 0.75`, `12/12 pytest` |
+| **Safety & Code Verification** | Prompt-only check | AST + Sandbox + Swapped Judge | **Blocks `sys.exit(0)` & test edits** | `kappa = 0.75`, `13/13 pytest` |
 | **Public IR Benchmark (`SciFact`)** | 64-D SVD Dense (`0.5933` MRR@10) | Okapi BM25 / Hybrid RRF | **BM25 `0.8387` (`0.92` R@5), RRF `0.7424`** | `mteb/scifact` (`688` docs, `100` q) |
 
 ---

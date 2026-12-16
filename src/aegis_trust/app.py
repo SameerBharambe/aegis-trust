@@ -579,7 +579,10 @@ def create_app(ledger_path: str | Path | None = None) -> FastAPI:
     frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
     @app.get("/v1/benchmarks")
-    def benchmarks_snapshot() -> dict[str, Any]:
+    def benchmarks_snapshot(response: Response) -> dict[str, Any]:
+        response.headers["Cache-Control"] = (
+            "public, max-age=300, s-maxage=86400, stale-while-revalidate=604800"
+        )
         return {
             "retrieval": {
                 "scifact_public": {
