@@ -8,9 +8,14 @@
 
 **Faster, cheaper, verifiable AI inference.** Cuts repeat wait time nearly in half, lowers LLM compute cost by 67%, blocks stale knowledge and unsafe generated code, and prevents fine-tuned models from forgetting old skills.
 
+> **Connected AI Systems Portfolio:** [`OmniNano-X`](https://github.com/SameerBharambe/omni-nano-x) *(Train, Distill & Kernels)* $\to$ **`AegisTrust`** *(Serve, Guard, RAG & Align)* $\to$ [`CausalStream`](https://github.com/SameerBharambe/causal-stream) *(C++20 Stream, Causal OPE & Rank)*
+
+| Subsystem Status | `RadixPrefixRouter: Active` · `SQLite WAL: Durable` · `Hybrid RRF: 0.8833` · `Judge kappa: 0.75` · `Pytest: 12/12` |
+| :--- | :--- |
+
 ![AegisTrust Product Walkthrough](docs/media/demo-preview.gif)
 
-> **Media & Deep Dives:** [Product Video (1080p MP4)](docs/media/showcase.mp4) · [Slides (PDF)](docs/media/architecture-deck.pdf) · [Research Paper (Markdown)](docs/PAPER.md) · [LaTeX Manuscript (`paper.tex`)](docs/paper.tex) · [Architecture & ADRs](docs/ARCHITECTURE.md)
+> **Interactive Assets & Deep Dives:** [Product Video (1080p MP4)](docs/media/showcase.mp4) · [5-Slide Architecture Deck (PDF)](docs/media/architecture-deck.pdf) · [Interactive Repo Map](https://gitdiagram.com/SameerBharambe/aegis-trust) · [Research Paper](docs/PAPER.md) · [`paper.tex`](docs/paper.tex) · [ADRs](docs/ARCHITECTURE.md)
 
 ---
 
@@ -41,6 +46,9 @@ AegisTrust separates **Online Serving** (low-latency routing and streaming) from
 
 ![High-Level Architecture](docs/diagrams/architecture.svg)
 
+<details>
+<summary><b>Click to Expand: Interactive System Flow (Mermaid) & Low-Level Module Contracts (LLD)</b></summary>
+
 ```mermaid
 flowchart LR
     U["User / Agent Request"] --> G["1. TrustPolicyGuard (RBAC + PII Redact + HMAC Log)"]
@@ -55,10 +63,6 @@ flowchart LR
     F -->|"Passes Anchor + Target"| S
 ```
 
----
-
-## Low-Level Design (LLD)
-
 | Subsystem | Module Path | Key Classes / Endpoints | Core Engineering Invariants |
 | :--- | :--- | :--- | :--- |
 | **Ingress Trust** | [`src/aegis_trust/trust_guard/`](src/aegis_trust/trust_guard/) | `TrustPolicyGuard`, `ProvenanceSigner` | Redacts PII/API keys before routing; signs SHA-256 HMAC manifests |
@@ -68,17 +72,33 @@ flowchart LR
 | **Sandboxed Eval & Judge** | [`src/aegis_trust/eval_judge/`](src/aegis_trust/eval_judge/) | `run_in_sandbox`, `position_swapped_judge` | AST scan (`eval`/`exec`/`subprocess`), anti-tamper guard, `(A,B)`/`(B,A)` judge swap |
 | **Alignment Flywheel** | [`src/aegis_trust/continual_rl/`](src/aegis_trust/continual_rl/) | `ContinualFlywheel`, `train_align.py` | 90% paired-bootstrap gate + TRL `SFT`/`DPO`/`KTO`/`RLOO`/`GRPO`/distillation configs |
 
+</details>
+
 ---
 
-## ML System Design
+## ML System Design & Measured Results
+
+![Verified Benchmark Comparison](docs/diagrams/benchmarks.svg)
+
+<details>
+<summary><b>Click to Expand: Serving Trade-offs, Storage Swap Path & Verified Benchmark Log</b></summary>
 
 - **Serving vs Cost Tradeoff (Selective Cascade):** Instead of routing every query to a 70B teacher model, `SpeculativeCascadeExecutor` routes boilerplate/familiar prefixes to an 8B student worker, checks Pydantic schema validity (`validate_constrained_output`), and applies risk-controlled thresholding (`calibrate_escalation_threshold`) to escalate uncertain outputs cleanly.
 - **Hybrid Retrieval Design:** Keyword search (`BM25`) catches exact error codes, config flags (`--max-queue=16`), and ports (`9443`), while subword dense vectors catch wording shifts (`"isolating"` vs `"isolated"`). Fusing only positive matches via RRF (`k=60`) outperforms either retriever alone (`MRR@5 = 0.8833`).
 - **Evaluation Bias & Failure Modes:** Prompt-only LLM judges reward verbosity and first-position order. Swapping `(A, B)` and `(B, A)` with length regularization (`kappa = 0.75`), paired with AST static analysis and isolated subprocess execution, catches `sys.exit(0)` and `tests/` edits before traces ever enter post-training replay shards.
 - **Storage & Distributed Swap Path:** Runs locally with zero external databases via `SQLiteTraceLedger` (WAL persistence), thread-safe in-memory `RadixPrefixRouter` + `IdempotencyOutbox`, and embedded BM25 + `HashedDenseEmbedder` / `TfidfSvdEmbedder` so any reviewer can verify the stack in seconds; production multi-replica deployments swap those interfaces directly onto **PostgreSQL + pgvector**, **Redis** (shared rate-limit / idempotency cache), and **OpenSearch / Elasticsearch** without changing gateway API contracts.
-- **Honest Hardware Scope:** Included gateway benchmarks use a deterministic `SimulatedLocalBackend` so CI runs cleanly on CPU without API keys. Point `benchmarks/run_live_openai_compat.py` at **Groq**, **OpenRouter**, or **vLLM** for live GPU TTFT/TPOT measurements.
+- **Honest Hardware Scope:** Gateway cascade timing comparisons use a deterministic `SimulatedLocalBackend` alongside a live ASGI + SQLite WAL throughput test (`100.1 req/s` in CI, `126.3 req/s` locally). Point `benchmarks/run_live_openai_compat.py` at **Groq**, **OpenRouter**, or **vLLM** for live GPU TTFT/TPOT measurements.
 
-![Verified Benchmark Comparison](docs/diagrams/benchmarks.svg)
+```text
+Always-Teacher Baseline : TTFT P50=8.8ms | Cost=$0.00168
+Radix-Cascade Gateway   : TTFT P50=4.63ms (-47.4%) | Cost=$0.000546 (-67.5%)
+Skew Burst Queue Depth  : UncappedPinning=12 vs RadixShedding(Q_max=4)=4
+Sandbox Clean/Hack      : clean_passed=True | hack_blocked=True
+Judge / Eval Metrics    : winner=A (consistent=True) | kappa=0.75 | retention=0.8804
+RAG Ablation (MRR@5)    : BM25=0.7200 | Dense=0.8750 | Hybrid_RRF=0.8833
+```
+
+</details>
 
 ---
 
