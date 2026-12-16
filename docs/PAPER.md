@@ -71,6 +71,9 @@ Evaluated across 10 mixed exact-identifier, config-flag (`--max-queue=16`, `TCP 
 
 *(An initial implementation added `1/(k + rank)` to zero-score documents via Python's stable Timsort; restricting RRF summation strictly to strictly positive component scores eliminated rank pollution.)*
 
+### 3.3 Public IR Benchmark (`benchmarks/run_public_eval.py`, `mteb/scifact`)
+Evaluating `688` real `mteb/scifact` abstracts across `100` claims measures `BM25` at **`MRR@10 = 0.8387` (`Recall@5 = 0.92`)**, 64-D `TfidfSvdEmbedder` at `MRR@10 = 0.5933` (`Recall@5 = 0.71`), and unweighted `1:1` RRF at `MRR@10 = 0.7424` (`Recall@5 = 0.81`). This contrast highlights an actionable boundary: while unweighted RRF helps paraphrase-heavy operational docs (`0.8833` in `run_rag_ablation.py`), small low-rank dense matrices dilute exact scientific-terminology recall unless down-weighted or replaced by domain-pretrained embeddings.
+
 ---
 
 ## 4. Limitations and Production Scaling Path

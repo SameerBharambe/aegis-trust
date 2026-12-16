@@ -37,6 +37,7 @@ When teams deploy AI assistants in production, four costly problems show up imme
 | **Hot Burst Queue Stability** | Uncapped Pinning (`12` piled) | `RadixPrefixRouter (Q_max=4)` | **`4` max queued (`3x` flatter)** | 12 concurrent burst reqs |
 | **Outdated Docs Blocked** | Naive Search | Time-Aware Hybrid RRF | **`0` stale leaks, `0.8833` MRR@5** | vs `0.7200` BM25 / `0.8750` Dense |
 | **Safety & Code Verification** | Prompt-only check | AST + Sandbox + Swapped Judge | **Blocks `sys.exit(0)` & test edits** | `kappa = 0.75`, `12/12 pytest` |
+| **Public IR Benchmark (`SciFact`)** | 64-D SVD Dense (`0.5933` MRR@10) | Okapi BM25 / Hybrid RRF | **BM25 `0.8387` (`0.92` R@5), RRF `0.7424`** | `mteb/scifact` (`688` docs, `100` q) |
 
 ---
 
@@ -96,7 +97,9 @@ Skew Burst Queue Depth  : UncappedPinning=12 vs RadixShedding(Q_max=4)=4
 Sandbox Clean/Hack      : clean_passed=True | hack_blocked=True
 Judge / Eval Metrics    : winner=A (consistent=True) | kappa=0.75 | retention=0.8804
 RAG Ablation (MRR@5)    : BM25=0.7200 | Dense=0.8750 | Hybrid_RRF=0.8833
+Public SciFact (100q)   : BM25 MRR@10=0.8387 (R@5=0.92) | 64D-SVD=0.5933 | 1:1 RRF=0.7424
 ```
+*(Retrieval insight: `Hybrid RRF` wins on paraphrase-heavy ops docs (`0.8833`), whereas on exact domain-terminology claims in `mteb/scifact`, unweighted `1:1` RRF with a small 64-D SVD pulls down exact lexical BM25 `0.8387`—showing why sparse-weighted fusion or pretrained embeddings are needed for technical terms.)*
 
 </details>
 
@@ -111,6 +114,7 @@ uv run bandit -r src/ -ll
 uv run pytest -v --cov=aegis_trust
 uv run python benchmarks/run_bench.py
 uv run python benchmarks/run_rag_ablation.py
+uv run python benchmarks/run_public_eval.py --max-docs 600 --max-queries 100
 uv run uvicorn aegis_trust.app:app --reload
 ```
 
