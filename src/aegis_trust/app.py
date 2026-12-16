@@ -100,6 +100,7 @@ def create_app(ledger_path: str | Path = ":memory:") -> FastAPI:
     outbox = IdempotencyOutbox()
     telemetry = TelemetryCollector()
     ledger = SQLiteTraceLedger(db_path=ledger_path)
+    app.state.ledger = ledger
     trust = TrustPolicyGuard()
     signer = ProvenanceSigner()
     memory = TemporalRelationalMemory()

@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import statistics
 import sys
+import tempfile
+import time
 from pathlib import Path
+
+from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from aegis_trust.app import create_app
 from aegis_trust.continual_rl import ContinualFlywheel, FlywheelRecord
 from aegis_trust.eval_judge import (
     RubricHeuristicJudge,
@@ -178,6 +184,32 @@ def main() -> None:
     print(
         f"Continual Promotion Gate: promote={gate['promote']} | target_lcb90={gate['target_lcb_90']} | anchor_lcb90={gate['anchor_lcb_90']}"
     )
+
+    # Live ASGI HTTP + TrustGuard + RadixRouter + SQLite WAL persistence overhead (real timing)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
+        db_file = Path(tmpdir) / "bench_wal.db"
+        app = create_app(ledger_path=db_file)
+        client = TestClient(app)
+        asgi_lat_ms: list[float] = []
+        t_all = time.perf_counter()
+        for idx in range(40):
+            t0 = time.perf_counter()
+            r = client.post(
+                "/v1/inference",
+                json={"tenant_id": "bench", "prompt": f"Parse config #{idx} cleanly"},
+            )
+            if r.status_code != 200:
+                raise RuntimeError(f"Expected 200 from /v1/inference, got {r.status_code}")
+            asgi_lat_ms.append((time.perf_counter() - t0) * 1000.0)
+        wall_sec = max(1e-6, time.perf_counter() - t_all)
+        sorted_lat = sorted(asgi_lat_ms)
+        p50 = statistics.median(sorted_lat)
+        p99 = sorted_lat[min(len(sorted_lat) - 1, int(0.99 * len(sorted_lat)))]
+        row_cnt = client.get("/v1/ledger/traces").json()["count"]
+        app.state.ledger.close()
+        print(
+            f"Live ASGI + SQLite WAL  : {40.0 / wall_sec:.1f} req/s | P50={p50:.2f}ms | P99={p99:.2f}ms | rows={row_cnt}"
+        )
 
 
 if __name__ == "__main__":
