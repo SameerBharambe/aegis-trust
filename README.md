@@ -15,7 +15,7 @@
 
 ![AegisTrust Product Walkthrough](docs/media/demo-preview.gif)
 
-> **Interactive Assets & Deep Dives:** [Product Video (1080p MP4)](docs/media/showcase.mp4) · [5-Slide Architecture Deck (PDF)](docs/media/architecture-deck.pdf) · [Interactive Repo Map](https://gitdiagram.com/SameerBharambe/aegis-trust) · [Research Paper](docs/PAPER.md) · [`paper.tex`](docs/paper.tex) · [ADRs](docs/ARCHITECTURE.md)
+> **Interactive Assets & Deep Dives:** [**Live Web Demo (Vercel)**](https://aegis-trust-beta.vercel.app) · [Product Video (1080p MP4)](docs/media/showcase.mp4) · [5-Slide Architecture Deck (PDF)](docs/media/architecture-deck.pdf) · [Interactive Repo Map](https://gitdiagram.com/SameerBharambe/aegis-trust) · [Research Paper](docs/PAPER.md) · [`paper.tex`](docs/paper.tex) · [ADRs](docs/ARCHITECTURE.md)
 
 ---
 
