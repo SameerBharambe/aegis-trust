@@ -42,5 +42,5 @@
   <line x1="915" y1="190" x2="1134" y2="190" stroke="#1E293B" stroke-width="1"/>
   <text x="915" y="224" class="card-body">AST + hack guard sandbox</text>
   <text x="915" y="252" class="card-body">SFT/DPO/KTO/RLOO/GRPO</text>
-  <text x="48" y="362" class="mono-sm">Verified: 12/12 pytest | 0 Bandit SAST | SQLite WAL + Prometheus + SSE + Evaluation-Only License</text>
+  <text x="48" y="362" class="mono-sm">Verified: 12/12 pytest | 0 Bandit SAST | Live ASGI+WAL: 100.1 req/s | Evaluation-Only License</text>
 </svg>

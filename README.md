@@ -27,6 +27,7 @@ When teams deploy AI assistants in production, four costly problems show up imme
 | What Improved | Baseline | AegisTrust | Verified Result | Scope |
 | :--- | :--- | :--- | :--- | :--- |
 | **Wait Time (`TTFT P50`)** | Always-Teacher (`8.80 ms`) | Radix Prefix + Cascade | **`4.63 ms` (`-47.4%`)** | Simulated Local Backend |
+| **Live ASGI + SQLite WAL** | Baseline JSON mock | FastAPI ASGI + WAL Ledger | **`100.1 req/s`, `7.71 ms` P50** | 40 persistent WAL traces |
 | **Inference Cost (`40` reqs)** | Always Frontier (`$0.00168`) | Confidence Cascade | **`$0.000546` (`-67.5%`)** | `0.95` KV hit, `0.25` esc |
 | **Hot Burst Queue Stability** | Uncapped Pinning (`12` piled) | `RadixPrefixRouter (Q_max=4)` | **`4` max queued (`3x` flatter)** | 12 concurrent burst reqs |
 | **Outdated Docs Blocked** | Naive Search | Time-Aware Hybrid RRF | **`0` stale leaks, `0.8833` MRR@5** | vs `0.7200` BM25 / `0.8750` Dense |

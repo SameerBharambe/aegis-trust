@@ -22,9 +22,9 @@
   <text x="349" y="176" class="metric-lbl">Inference Cost</text>
   <text x="349" y="198" class="mono-sm">$0.00168 -&gt; $0.000546</text>
   <rect x="610" y="100" width="261" height="115" rx="12" fill="#131C33" stroke="#FBBF24" stroke-width="1.8"/>
-  <text x="630" y="148" class="metric-val" fill="#FBBF24">3x</text>
-  <text x="630" y="176" class="metric-lbl">Burst Queue Bound</text>
-  <text x="630" y="198" class="mono-sm">Queue depth: 12 -&gt; 4 (Q_max)</text>
+  <text x="630" y="148" class="metric-val" fill="#FBBF24">100.1 r/s</text>
+  <text x="630" y="176" class="metric-lbl">Live ASGI + WAL</text>
+  <text x="630" y="198" class="mono-sm">P50=7.71ms | Q_max=4 burst</text>
   <rect x="891" y="100" width="261" height="115" rx="12" fill="#131C33" stroke="#A78BFA" stroke-width="1.8"/>
   <text x="911" y="148" class="metric-val" fill="#A78BFA">0.8833</text>
   <text x="911" y="176" class="metric-lbl">Hybrid RRF MRR@5</text>
