@@ -1,26 +1,71 @@
+from .code_quality import (
+    Checkpoint,
+    CodeStructure,
+    ErosionReport,
+    evaluate_checkpoint_sequence,
+    structural_metrics,
+)
 from .judge import (
     OpenAICompatibleJudge,
     PairwiseJudgeResult,
     RubricHeuristicJudge,
     RubricVerdict,
+    chat_completions_url,
     cohens_kappa,
     context_rot_decay,
+    create_live_judge_from_env,
     paired_bootstrap_lower_bound,
     position_swapped_judge,
 )
+from .mutation import (
+    Mutant,
+    MutantResult,
+    MutationAudit,
+    audit_mutation_strength,
+    generate_mutants,
+)
+from .reliability import TaskAttempts, evaluate_reliability, pass_at_k, pass_hat_k
 from .sandbox import SandboxResult, detect_reward_hacking, run_in_sandbox, scan_security_ast
+from .trajectory import (
+    TrajectoryMetrics,
+    TrajectoryStep,
+    blind_step_prompt,
+    evaluate_trajectory,
+    parse_unified_diff_stats,
+)
 
 __all__ = [
+    "Checkpoint",
+    "CodeStructure",
+    "ErosionReport",
+    "Mutant",
+    "MutantResult",
+    "MutationAudit",
     "OpenAICompatibleJudge",
     "PairwiseJudgeResult",
     "RubricHeuristicJudge",
     "RubricVerdict",
     "SandboxResult",
+    "TaskAttempts",
+    "TrajectoryMetrics",
+    "TrajectoryStep",
+    "audit_mutation_strength",
+    "blind_step_prompt",
+    "chat_completions_url",
     "cohens_kappa",
     "context_rot_decay",
+    "create_live_judge_from_env",
     "detect_reward_hacking",
+    "evaluate_checkpoint_sequence",
+    "evaluate_reliability",
+    "evaluate_trajectory",
+    "generate_mutants",
     "paired_bootstrap_lower_bound",
+    "parse_unified_diff_stats",
+    "pass_at_k",
+    "pass_hat_k",
     "position_swapped_judge",
     "run_in_sandbox",
     "scan_security_ast",
+    "structural_metrics",
 ]

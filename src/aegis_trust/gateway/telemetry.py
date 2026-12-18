@@ -129,6 +129,7 @@ class TelemetryCollector:
     def record(self, event: TraceEvent) -> None:
         with self._tracer.start_as_current_span("gen_ai.inference") as span:
             span.set_attribute("gen_ai.system", "aegis_trust")
+            span.set_attribute("tenant_id", event.tenant_id)
             span.set_attribute("gen_ai.request.model", event.model)
             span.set_attribute("gen_ai.usage.input_tokens", event.prompt_tokens)
             span.set_attribute("gen_ai.usage.output_tokens", event.completion_tokens)
@@ -183,23 +184,24 @@ class TelemetryCollector:
     def recent_otel_spans(self, limit: int = 50) -> list[dict[str, Any]]:
         return self._exporter.spans[-limit:]
 
-    def summary(self) -> dict[str, Any]:
+    def summary(self, tenant_id: str | None = None) -> dict[str, Any]:
         with self._lock:
-            if not self._events:
+            events = [e for e in self._events if tenant_id is None or e.tenant_id == tenant_id]
+            if not events:
                 return {"count": 0}
-            ttfts = [e.ttft_ms for e in self._events]
-            totals = [e.total_ms for e in self._events]
-            tpots = [e.tpot_ms for e in self._events]
-            n = len(self._events)
+            ttfts = [e.ttft_ms for e in events]
+            totals = [e.total_ms for e in events]
+            tpots = [e.tpot_ms for e in events]
+            n = len(events)
             return {
                 "count": n,
-                "cache_hit_rate": round(sum(e.cache_hit for e in self._events) / n, 4),
-                "escalation_rate": round(sum(e.escalated for e in self._events) / n, 4),
-                "schema_valid_rate": round(sum(e.schema_valid for e in self._events) / n, 4),
+                "cache_hit_rate": round(sum(e.cache_hit for e in events) / n, 4),
+                "escalation_rate": round(sum(e.escalated for e in events) / n, 4),
+                "schema_valid_rate": round(sum(e.schema_valid for e in events) / n, 4),
                 "ttft_p50_ms": round(float(np.percentile(ttfts, 50)), 2),
                 "ttft_p95_ms": round(float(np.percentile(ttfts, 95)), 2),
                 "tpot_p50_ms": round(float(np.percentile(tpots, 50)), 2),
                 "total_p95_ms": round(float(np.percentile(totals, 95)), 2),
                 "total_p99_ms": round(float(np.percentile(totals, 99)), 2),
-                "total_cost_usd": round(sum(e.estimated_cost_usd for e in self._events), 6),
+                "total_cost_usd": round(sum(e.estimated_cost_usd for e in events), 6),
             }

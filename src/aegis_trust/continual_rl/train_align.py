@@ -1,4 +1,8 @@
-"""Multi-Method Post-Training Runner (SFT / DPO / KTO / RLOO / GRPO / Distillation via TRL)."""
+"""Multi-Method Post-Training Runner (SFT / DPO / KTO / RLOO / GRPO / Distillation via TRL).
+
+The ``distillation`` option is response-level SFT on teacher text completions. It is not
+logit/probability-distribution distillation, which would require teacher token logits.
+"""
 
 from __future__ import annotations
 
@@ -45,6 +49,7 @@ def run_alignment(method: str, model_name: str, dataset_path: Path, output_dir: 
     )
 
     if method in ("sft", "distillation"):
+        # Response-level SFT on teacher completions; true logit distillation is not implemented.
         from trl import SFTConfig, SFTTrainer
 
         cfg = SFTConfig(

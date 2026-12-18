@@ -99,6 +99,36 @@ class SQLiteTraceLedger:
             row = self._conn.execute("SELECT COUNT(*) AS cnt FROM trace_ledger").fetchone()
             return int(row["cnt"]) if row else 0
 
+    def training_rows(
+        self, tenant_id: str | None = None, limit: int = 1000
+    ) -> list[dict[str, Any]]:
+        """Returns trace rows shaped for Tier 1 router training (easy=student, not escalated)."""
+        rows = self.recent(limit=limit, tenant_id=tenant_id)
+        shaped: list[dict[str, Any]] = []
+        for row in rows:
+            student_ok = (
+                row.get("tier") == "student"
+                and not bool(row.get("escalated"))
+                and bool(row.get("schema_valid"))
+            )
+            shaped.append(
+                {
+                    "prompt": "",
+                    "task_type": "general",
+                    "retrieval_margin": 1.0 if student_ok else 0.0,
+                    "lexical_overlap": 1.0 if student_ok else 0.0,
+                    "token_count": int(row.get("prompt_tokens") or 0)
+                    + int(row.get("completion_tokens") or 0),
+                    "accepted": student_ok,
+                    "escalated": bool(row.get("escalated")),
+                    "tier": row.get("tier", "student"),
+                    "model": row.get("model", ""),
+                    "tenant_id": row.get("tenant_id", "default"),
+                    "cost_usd": float(row.get("estimated_cost_usd") or 0.0),
+                }
+            )
+        return shaped
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()

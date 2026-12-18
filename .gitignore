@@ -8,9 +8,14 @@ dist/
 build/
 artifacts/
 .env
+.env.*
 
 .coverage
 coverage.xml
 htmlcov/
 frontend/node_modules/
 frontend/dist/
+graphify-out/
+.gitnexus/
+.claude/
+CLAUDE.md

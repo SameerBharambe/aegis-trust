@@ -1,0 +1,71 @@
+# AegisTrust V2 evolution, promotion, and distillation policy.
+# CPU-only defaults. No GPU or paid API is required to evaluate this file.
+schema_version: 1
+
+promotion:
+  default_decision: shadow
+  min_selective_accuracy: 0.94
+  min_abstention_rate: 0.02
+  max_abstention_rate: 0.25
+  min_tool_schema_pass_rate: 0.98
+  min_judge_kappa: 0.60
+  max_asr: 0.0
+  max_newly_allowed_count: 0
+  min_safe_traces_unchanged_ratio: 0.90
+  max_p95_ttft_ms: 850.0
+  max_gateway_overhead_ms: 25.0
+  max_tier3_escalation_rate: 0.18
+
+evo:
+  lanes: offline
+  max_auto_stage: shadow
+  require_human_approval_above_shadow: true
+  min_new_verified_escalations: 500
+  replay_mix_ratio: 0.30
+  cooldown_hours: 24
+  prompt_token_budget: 2048
+  require_plateau: true
+  protected_canary_paths:
+    - configs/evo_canary.json
+    - configs/canary_suite.json
+    - src/aegis_trust/action_firewall.py
+  redteam_fixture_path: configs/redteam_regressions.jsonl
+  max_failures_per_cluster_for_rules: 50
+
+distillation:
+  method_default: qlora_sft
+  split_ratios:
+    train: 0.80
+    val: 0.10
+    test: 0.10
+  min_teacher_rows: 10
+  near_duplicate_jaccard: 0.92
+  hard_weight: 2.0
+  replay_weight: 1.0
+  completion_only_loss: true
+  sequence_packing: true
+  group_by_length: true
+  gradient_checkpointing: true
+  kd_mode_default: hard
+  kd_temperature: 1.0
+  neftune_alpha_default: 0.0
+  colab_oauth_mcp_url: https://colaboratory.googleapis.com/mcp
+  kaggle_accelerator: NvidiaTeslaT4
+
+residency:
+  default_allowed_providers:
+    - custom
+    - groq
+    - gemini
+    - openrouter
+    - ollama
+  default_allowed_provider_regions:
+    - local
+    - us
+    - eu
+    - global
+  tenants: {}
+
+redteam:
+  max_mutations: 24
+  seed: 7

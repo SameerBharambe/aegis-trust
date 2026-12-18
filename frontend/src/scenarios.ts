@@ -300,6 +300,7 @@ export interface BenchmarksSnapshot {
     uncapped_queue_depth: number;
     radix_qmax_depth: number;
     judge_cohens_kappa: number;
+    judge_cohens_kappa_note: string;
     context_rot_retention: number;
     continual_bootstrap_promote: boolean;
     target_lcb90: number;
@@ -349,6 +350,8 @@ export const DEFAULT_BENCHMARKS: BenchmarksSnapshot = {
     uncapped_queue_depth: 12,
     radix_qmax_depth: 4,
     judge_cohens_kappa: 0.75,
+    judge_cohens_kappa_note:
+      "Synthetic label-vector unit check; not a live judge agreement result.",
     context_rot_retention: 0.8804,
     continual_bootstrap_promote: true,
     target_lcb90: 0.242,

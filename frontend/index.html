@@ -1,11 +1,28 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AegisTrust Control Plane — Glass-Box AI Gateway & Sandbox</title>
+    <meta name="color-scheme" content="dark light" />
+    <meta
+      name="description"
+      content="AegisTrust V2 is a local-first, CPU-only control plane for routing, temporal RAG, deterministic action firewalls, and verifiable audit replay."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>AegisTrust V2 — Verifiable Control Plane for Production AI</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("aegis-theme");
+          var theme = saved === "light" || saved === "dark" ? saved : "dark";
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = "dark";
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-[#0B0F19] text-slate-100 antialiased selection:bg-sky-500/30">
+  <body class="bg-bg text-ink antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
