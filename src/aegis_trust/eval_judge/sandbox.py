@@ -6,7 +6,7 @@ import ast
 import math
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -165,8 +165,9 @@ def run_in_sandbox(
             resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
 
         try:
+            # Fixed argv, shell=False, bounded by POSIX RLIMIT and timeout.
             if sys.platform != "win32" and backend == "subprocess":
-                proc = subprocess.run(
+                proc = subprocess.run(  # nosec B603
                     cmd,
                     check=False,
                     cwd=tmpdir,
@@ -177,7 +178,7 @@ def run_in_sandbox(
                     preexec_fn=_posix_limits,
                 )
             else:
-                proc = subprocess.run(
+                proc = subprocess.run(  # nosec B603
                     cmd,
                     check=False,
                     cwd=tmpdir,

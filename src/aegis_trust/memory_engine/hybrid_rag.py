@@ -10,9 +10,12 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
+
+from .document_sandbox import extract_document_isolated
+from .documents import ExtractedDocument, extract_document
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9_]{2,}")
 
@@ -115,6 +118,13 @@ class TfidfSvdEmbedder:
         return dense / norm if norm > 1e-12 else dense
 
 
+_TRUST_ORDER = {
+    "untrusted_upload": 0,
+    "signed_external": 1,
+    "verified_internal": 2,
+}
+
+
 @dataclass
 class RAGChunk:
     doc_id: str
@@ -123,10 +133,21 @@ class RAGChunk:
     text: str
     valid_from: float
     valid_to: float | None = None
+    created_at: float | None = None
+    supersedes_id: str | None = None
     metadata: dict[str, str] = field(default_factory=dict)
 
+    @property
+    def valid_at(self) -> float:
+        return self.valid_from
+
+    @property
+    def invalid_at(self) -> float | None:
+        return self.valid_to
+
     def is_valid_at(self, ts: float) -> bool:
-        if ts < self.valid_from:
+        created = self.created_at if self.created_at is not None else self.valid_from
+        if ts < created or ts < self.valid_from:
             return False
         return not (self.valid_to is not None and ts >= self.valid_to)
 
@@ -140,6 +161,191 @@ class RAGHit:
     bm25_score: float
     dense_score: float
     valid_from: float
+    valid_to: float | None = None
+    created_at: float | None = None
+    supersedes_id: str | None = None
+    metadata: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def valid_at(self) -> float:
+        return self.valid_from
+
+    @property
+    def invalid_at(self) -> float | None:
+        return self.valid_to
+
+
+@dataclass
+class PromptPart:
+    role: str
+    content: str
+    priority: float = 0.5
+    tokens_est: int = 0
+    pinned: bool = False
+    expired: bool = False
+    score: float = 0.0
+    timestamp: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.tokens_est <= 0:
+            self.tokens_est = max(1, len(self.content.split())) if self.content else 0
+
+
+@dataclass
+class AssembledPrompt:
+    text: str
+    parts: list[PromptPart]
+    dropped_parts: list[PromptPart]
+    token_count: int
+    dropped_count: int
+
+
+def _estimate_tokens(text: str) -> int:
+    return max(1, len(text.split())) if text.strip() else 0
+
+
+class PromptAssembler:
+    """Prefix-stable prompt assembly with deterministic token-budget pruning.
+
+    Static system instructions and pinned policies are ordered first so repeated calls share
+    the same upstream prefix. Dynamic retrieved chunks, episodic turns, timestamps, and the
+    user query come last. The trimmer drops expired and lowest-priority episodic turns first,
+    then lowest-scoring retrieved chunks, and never drops system or pinned policies.
+    """
+
+    def __init__(
+        self,
+        system_instructions: str = "",
+        pinned_policies: Sequence[str] = (),
+        retrieved_chunks: Sequence[RAGHit | str] = (),
+        episodic_turns: Sequence[dict[str, Any] | str] = (),
+        user_query: str = "",
+        as_of_timestamp: float | None = None,
+        token_budget: int = 2048,
+    ) -> None:
+        self.system_instructions = system_instructions
+        self.pinned_policies = list(pinned_policies)
+        self.retrieved_chunks = list(retrieved_chunks)
+        self.episodic_turns = list(episodic_turns)
+        self.user_query = user_query
+        self.as_of_timestamp = as_of_timestamp
+        self.token_budget = max(0, int(token_budget))
+
+    def assemble(self) -> AssembledPrompt:
+        parts: list[PromptPart] = []
+        if self.system_instructions.strip():
+            parts.append(
+                PromptPart(
+                    role="system",
+                    content=self.system_instructions.strip(),
+                    priority=1.0,
+                    pinned=True,
+                )
+            )
+        for policy in self.pinned_policies:
+            if policy and policy.strip():
+                parts.append(
+                    PromptPart(
+                        role="pinned_policy",
+                        content=policy.strip(),
+                        priority=1.0,
+                        pinned=True,
+                    )
+                )
+        for item in self.retrieved_chunks:
+            if isinstance(item, RAGHit):
+                content = f"[{item.chunk_id}] {item.text}"
+                score = float(item.rrf_score)
+            else:
+                content = str(item)
+                score = 0.5
+            if content.strip():
+                parts.append(
+                    PromptPart(
+                        role="retrieved",
+                        content=content.strip(),
+                        priority=0.5 + max(0.0, min(1.0, score)),
+                        score=score,
+                    )
+                )
+        for turn in self.episodic_turns:
+            if isinstance(turn, dict):
+                content = str(turn.get("content", ""))
+                timestamp = turn.get("timestamp")
+                expires_at = turn.get("expires_at")
+                expired = bool(turn.get("expired", False))
+                if (
+                    not expired
+                    and expires_at is not None
+                    and self.as_of_timestamp is not None
+                    and float(expires_at) <= float(self.as_of_timestamp)
+                ):
+                    expired = True
+                score = float(turn.get("score", 0.0))
+                priority = float(turn.get("priority", 0.2 + min(0.1, max(0.0, score) * 0.1)))
+            else:
+                content = str(turn)
+                timestamp = self.as_of_timestamp if self.as_of_timestamp is not None else None
+                expires_at = None
+                expired = False
+                score = 0.0
+                priority = 0.2
+            if content.strip():
+                parts.append(
+                    PromptPart(
+                        role="episodic",
+                        content=content.strip(),
+                        priority=0.0 if expired else priority,
+                        expired=expired,
+                        score=score,
+                        timestamp=float(timestamp) if timestamp is not None else None,
+                    )
+                )
+        if self.as_of_timestamp is not None:
+            parts.append(
+                PromptPart(
+                    role="timestamp",
+                    content=f"[as_of_timestamp={self.as_of_timestamp}]",
+                    priority=0.95,
+                    timestamp=self.as_of_timestamp,
+                )
+            )
+        if self.user_query.strip():
+            parts.append(
+                PromptPart(
+                    role="user",
+                    content=self.user_query.strip(),
+                    priority=1.0,
+                    pinned=True,
+                )
+            )
+
+        kept: list[PromptPart] = []
+        dropped: list[PromptPart] = []
+        for part in parts:
+            if part.expired and not part.pinned:
+                dropped.append(part)
+            else:
+                kept.append(part)
+
+        total = sum(part.tokens_est for part in kept)
+        while total > self.token_budget:
+            candidates = [(index, part) for index, part in enumerate(kept) if not part.pinned]
+            if not candidates:
+                break
+            drop_index, drop_part = min(candidates, key=lambda item: (item[1].priority, -item[0]))
+            kept.pop(drop_index)
+            dropped.append(drop_part)
+            total -= drop_part.tokens_est
+
+        text = "\n\n".join(part.content for part in kept)
+        return AssembledPrompt(
+            text=text,
+            parts=kept,
+            dropped_parts=dropped,
+            token_count=total,
+            dropped_count=len(dropped),
+        )
 
 
 @dataclass(frozen=True)
@@ -167,6 +373,7 @@ class HybridRAGPipeline:
         self._tokens: list[list[str]] = []
         self._vectors: list[np.ndarray] = []
         self._lock = threading.RLock()
+        self.last_conflicts: list[dict[str, Any]] = []
 
     def _chunk_text(self, text: str) -> list[str]:
         words = text.split()
@@ -184,6 +391,103 @@ class HybridRAGPipeline:
                 break
         return chunks
 
+    def _supersede_doc(self, namespace: str, doc_id: str, now: float) -> None:
+        for chunk in self._chunks:
+            if chunk.namespace == namespace and chunk.doc_id == doc_id and chunk.valid_to is None:
+                chunk.valid_to = now
+                chunk.metadata["valid_to"] = str(now)
+                chunk.metadata["invalid_at"] = str(now)
+
+    @staticmethod
+    def _validate_trust_tier(trust_tier: str) -> str:
+        if trust_tier not in _TRUST_ORDER:
+            raise ValueError(
+                f"Invalid trust_tier {trust_tier!r}; expected one of {sorted(_TRUST_ORDER)}"
+            )
+        return trust_tier
+
+    def find_conflicts(
+        self,
+        namespace: str,
+        doc_id: str,
+        topic_key: str | None = None,
+        valid_from: float = 0.0,
+        valid_to: float | None = None,
+        exclude_chunk_ids: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Finds overlapping active validity windows for the same doc_id or topic_key."""
+        excluded = exclude_chunk_ids or set()
+        new_end = float("inf") if valid_to is None else float(valid_to)
+        conflicts: list[dict[str, Any]] = []
+        with self._lock:
+            for chunk in self._chunks:
+                if chunk.namespace != namespace or chunk.chunk_id in excluded:
+                    continue
+                same_doc = chunk.doc_id == doc_id
+                same_topic = bool(topic_key) and chunk.metadata.get("topic_key") == topic_key
+                if not (same_doc or same_topic):
+                    continue
+                old_start = float(chunk.valid_from)
+                old_end = float("inf") if chunk.valid_to is None else float(chunk.valid_to)
+                if max(old_start, float(valid_from)) < min(old_end, new_end):
+                    conflicts.append(
+                        {
+                            "chunk_id": chunk.chunk_id,
+                            "doc_id": chunk.doc_id,
+                            "valid_from": chunk.valid_from,
+                            "valid_to": chunk.valid_to,
+                            "topic_key": chunk.metadata.get("topic_key", ""),
+                        }
+                    )
+        return sorted(conflicts, key=lambda item: item["chunk_id"])
+
+    @staticmethod
+    def _chunk_metadata(
+        metadata: dict[str, str] | None,
+        doc_id: str,
+        now: float,
+        page_number: int | None = None,
+        *,
+        valid_to: float | None = None,
+        created_at: float | None = None,
+        supersedes_id: str | None = None,
+        topic_key: str | None = None,
+        trust_tier: str = "untrusted_upload",
+        provenance_manifest_present: bool | None = None,
+        conflict: bool = False,
+        conflicting_chunk_ids: Sequence[str] = (),
+    ) -> dict[str, str]:
+        merged = dict(metadata or {})
+        valid_to_text = "" if valid_to is None else str(valid_to)
+        created_text = str(now if created_at is None else created_at)
+        merged.update(
+            {
+                "doc_id": doc_id,
+                "valid_from": str(now),
+                "valid_to": valid_to_text,
+                "valid_at": str(now),
+                "invalid_at": valid_to_text,
+                "created_at": created_text,
+                "trust_tier": trust_tier,
+                "conflict": "true" if conflict else "false",
+            }
+        )
+        if page_number is not None:
+            merged["page_number"] = str(page_number)
+        if supersedes_id:
+            merged["supersedes_id"] = str(supersedes_id)
+        if topic_key:
+            merged["topic_key"] = str(topic_key)
+        if provenance_manifest_present is not None:
+            merged["provenance_manifest_present"] = (
+                "true" if provenance_manifest_present else "false"
+            )
+        if conflicting_chunk_ids:
+            merged["conflicting_chunk_ids"] = ",".join(str(item) for item in conflicting_chunk_ids)
+        else:
+            merged.pop("conflicting_chunk_ids", None)
+        return merged
+
     def ingest_document(
         self,
         namespace: str,
@@ -192,19 +496,27 @@ class HybridRAGPipeline:
         ts: float | None = None,
         supersede_doc: bool = True,
         metadata: dict[str, str] | None = None,
+        *,
+        valid_to: float | None = None,
+        created_at: float | None = None,
+        supersedes_id: str | None = None,
+        topic_key: str | None = None,
+        trust_tier: str = "untrusted_upload",
+        provenance_manifest_present: bool | None = None,
     ) -> list[RAGChunk]:
+        self._validate_trust_tier(trust_tier)
         now = ts if ts is not None else time.time()
+        created = created_at if created_at is not None else now
         pieces = self._chunk_text(text)
-        created: list[RAGChunk] = []
+        created_chunks: list[RAGChunk] = []
         with self._lock:
             if supersede_doc:
-                for chunk in self._chunks:
-                    if (
-                        chunk.namespace == namespace
-                        and chunk.doc_id == doc_id
-                        and chunk.valid_to is None
-                    ):
-                        chunk.valid_to = now
+                self._supersede_doc(namespace, doc_id, now)
+            conflicts = self.find_conflicts(
+                namespace, doc_id, topic_key=topic_key, valid_from=now, valid_to=valid_to
+            )
+            self.last_conflicts = list(conflicts)
+            conflict_ids = [item["chunk_id"] for item in conflicts]
 
             for idx, piece in enumerate(pieces):
                 chunk_id = f"{doc_id}#c{idx}"
@@ -214,14 +526,149 @@ class HybridRAGPipeline:
                     namespace=namespace,
                     text=piece,
                     valid_from=now,
-                    valid_to=None,
-                    metadata=dict(metadata or {}),
+                    valid_to=valid_to,
+                    created_at=created,
+                    supersedes_id=supersedes_id,
+                    metadata=self._chunk_metadata(
+                        metadata,
+                        doc_id,
+                        now,
+                        valid_to=valid_to,
+                        created_at=created,
+                        supersedes_id=supersedes_id,
+                        topic_key=topic_key,
+                        trust_tier=trust_tier,
+                        provenance_manifest_present=provenance_manifest_present,
+                        conflict=bool(conflicts),
+                        conflicting_chunk_ids=conflict_ids,
+                    ),
                 )
                 self._chunks.append(chunk)
                 self._tokens.append(_tokenize(piece))
                 self._vectors.append(self.embedder.embed(piece))
-                created.append(chunk)
-        return created
+                created_chunks.append(chunk)
+        return created_chunks
+
+    def ingest_pages(
+        self,
+        namespace: str,
+        doc_id: str,
+        pages: Sequence[str],
+        ts: float | None = None,
+        supersede_doc: bool = True,
+        metadata: dict[str, str] | None = None,
+        *,
+        valid_to: float | None = None,
+        created_at: float | None = None,
+        supersedes_id: str | None = None,
+        topic_key: str | None = None,
+        trust_tier: str = "untrusted_upload",
+        provenance_manifest_present: bool | None = None,
+    ) -> list[RAGChunk]:
+        """Indexes page-bounded chunks with doc_id, page_number, and validity metadata."""
+        self._validate_trust_tier(trust_tier)
+        now = ts if ts is not None else time.time()
+        created = created_at if created_at is not None else now
+        created_chunks: list[RAGChunk] = []
+        with self._lock:
+            if supersede_doc:
+                self._supersede_doc(namespace, doc_id, now)
+            conflicts = self.find_conflicts(
+                namespace, doc_id, topic_key=topic_key, valid_from=now, valid_to=valid_to
+            )
+            self.last_conflicts = list(conflicts)
+            conflict_ids = [item["chunk_id"] for item in conflicts]
+            for page_number, page_text in enumerate(pages, start=1):
+                for local_idx, piece in enumerate(self._chunk_text(page_text)):
+                    chunk_id = f"{doc_id}#p{page_number}#c{local_idx}"
+                    chunk = RAGChunk(
+                        doc_id=doc_id,
+                        chunk_id=chunk_id,
+                        namespace=namespace,
+                        text=piece,
+                        valid_from=now,
+                        valid_to=valid_to,
+                        created_at=created,
+                        supersedes_id=supersedes_id,
+                        metadata=self._chunk_metadata(
+                            metadata,
+                            doc_id,
+                            now,
+                            page_number,
+                            valid_to=valid_to,
+                            created_at=created,
+                            supersedes_id=supersedes_id,
+                            topic_key=topic_key,
+                            trust_tier=trust_tier,
+                            provenance_manifest_present=provenance_manifest_present,
+                            conflict=bool(conflicts),
+                            conflicting_chunk_ids=conflict_ids,
+                        ),
+                    )
+                    self._chunks.append(chunk)
+                    self._tokens.append(_tokenize(piece))
+                    self._vectors.append(self.embedder.embed(piece))
+                    created_chunks.append(chunk)
+        return created_chunks
+
+    def ingest_file(
+        self,
+        namespace: str,
+        doc_id: str,
+        filename: str,
+        data: bytes,
+        ts: float | None = None,
+        supersede_doc: bool = True,
+        metadata: dict[str, str] | None = None,
+        isolate: bool = True,
+        *,
+        valid_to: float | None = None,
+        created_at: float | None = None,
+        supersedes_id: str | None = None,
+        topic_key: str | None = None,
+        trust_tier: str = "untrusted_upload",
+        provenance_manifest_present: bool | None = None,
+    ) -> tuple[ExtractedDocument, list[RAGChunk]]:
+        """Extracts a supported document and indexes it with format/provenance metadata."""
+        doc = (
+            extract_document_isolated(filename, data)
+            if isolate
+            else extract_document(filename, data)
+        )
+        merged = dict(doc.metadata)
+        for key, value in (metadata or {}).items():
+            merged[str(key)] = str(value)
+        if doc.pages:
+            chunks = self.ingest_pages(
+                namespace=namespace,
+                doc_id=doc_id,
+                pages=doc.pages,
+                ts=ts,
+                supersede_doc=supersede_doc,
+                metadata=merged,
+                valid_to=valid_to,
+                created_at=created_at,
+                supersedes_id=supersedes_id,
+                topic_key=topic_key,
+                trust_tier=trust_tier,
+                provenance_manifest_present=provenance_manifest_present,
+            )
+        else:
+            chunks = self.ingest_document(
+                namespace=namespace,
+                doc_id=doc_id,
+                text=doc.text,
+                ts=ts,
+                supersede_doc=supersede_doc,
+                metadata=merged,
+                valid_to=valid_to,
+                created_at=created_at,
+                supersedes_id=supersedes_id,
+                topic_key=topic_key,
+                trust_tier=trust_tier,
+                provenance_manifest_present=provenance_manifest_present,
+            )
+        return doc, chunks
 
     def retrieve(
         self,
@@ -229,8 +676,17 @@ class HybridRAGPipeline:
         query: str,
         top_k: int = 5,
         at_time: float | None = None,
+        as_of_timestamp: float | None = None,
+        min_trust_tier: str | None = None,
     ) -> list[RAGHit]:
-        ts = at_time if at_time is not None else time.time()
+        ts = (
+            as_of_timestamp
+            if as_of_timestamp is not None
+            else (at_time if at_time is not None else time.time())
+        )
+        trust_floor = None
+        if min_trust_tier is not None:
+            trust_floor = _TRUST_ORDER[self._validate_trust_tier(min_trust_tier)]
         q_tokens = _tokenize(query)
         q_vec = self.embedder.embed(query)
 
@@ -238,7 +694,13 @@ class HybridRAGPipeline:
             active_indices = [
                 i
                 for i, c in enumerate(self._chunks)
-                if c.namespace == namespace and c.is_valid_at(ts)
+                if c.namespace == namespace
+                and c.is_valid_at(ts)
+                and (
+                    trust_floor is None
+                    or _TRUST_ORDER.get(c.metadata.get("trust_tier", "untrusted_upload"), 0)
+                    >= trust_floor
+                )
             ]
             if not active_indices:
                 return []
@@ -292,9 +754,44 @@ class HybridRAGPipeline:
                     bm25_score=round(bm25_scores[i], 4),
                     dense_score=round(dense_scores[i], 4),
                     valid_from=self._chunks[i].valid_from,
+                    valid_to=self._chunks[i].valid_to,
+                    created_at=self._chunks[i].created_at,
+                    supersedes_id=self._chunks[i].supersedes_id,
+                    metadata=dict(self._chunks[i].metadata),
                 )
                 for i in fused
             ]
+
+    @staticmethod
+    def coverage(query: str, hits: Sequence[RAGHit]) -> float:
+        """Returns deterministic lexical coverage of query terms in retrieved hits."""
+        q_tokens = set(_tokenize(query))
+        if not q_tokens or not hits:
+            return 0.0
+        covered: set[str] = set()
+        for hit in hits:
+            covered.update(_tokenize(hit.text))
+        return round(len(q_tokens & covered) / len(q_tokens), 4)
+
+    @staticmethod
+    def assemble_prompt(
+        system_instructions: str = "",
+        pinned_policies: Sequence[str] = (),
+        retrieved_chunks: Sequence[RAGHit | str] = (),
+        episodic_turns: Sequence[dict[str, Any] | str] = (),
+        user_query: str = "",
+        as_of_timestamp: float | None = None,
+        token_budget: int = 2048,
+    ) -> AssembledPrompt:
+        return PromptAssembler(
+            system_instructions=system_instructions,
+            pinned_policies=pinned_policies,
+            retrieved_chunks=retrieved_chunks,
+            episodic_turns=episodic_turns,
+            user_query=user_query,
+            as_of_timestamp=as_of_timestamp,
+            token_budget=token_budget,
+        ).assemble()
 
     @staticmethod
     def build_grounded_context(hits: Sequence[RAGHit]) -> str:

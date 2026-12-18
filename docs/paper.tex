@@ -64,6 +64,6 @@ RAG MRR@5 (BM25 / Dense / Hybrid) & $0.7200$ / $0.8750$ & $\mathbf{0.8833}$ & $0
 \end{table}
 
 \section{Limitations and Scaling Path}
-Online serving tracks per-token TTFT/TPOT histograms over SSE while persisting durable audit logs in a thread-safe SQLite WAL ledger (\texttt{SQLiteTraceLedger}); Temporal Hybrid RAG supports both zero-fit hashed subword vectors and corpus-fit SVD semantic embeddings (\texttt{TfidfSvdEmbedder}); and continual alignment supports SFT, DPO, KTO, RLOO, GRPO, and distillation configs behind a 90\% bootstrap anchor gate.
+Online serving tracks per-token TTFT/TPOT histograms over SSE while persisting durable audit logs in a thread-safe SQLite WAL ledger (\texttt{SQLiteTraceLedger}); Temporal Hybrid RAG supports both zero-fit hashed subword vectors and corpus-fit SVD semantic embeddings (\texttt{TfidfSvdEmbedder}); and continual alignment supports SFT, DPO, KTO, RLOO, GRPO, and response-level distillation (SFT on teacher text) configs behind a 90\% bootstrap anchor gate.
 
 \end{document}

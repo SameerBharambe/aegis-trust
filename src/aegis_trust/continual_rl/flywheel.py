@@ -1,4 +1,8 @@
-"""Continual Learning Flywheel, Stratified Replay Buffer & Paired-Bootstrap Promotion Gate."""
+"""Continual Learning Flywheel, Stratified Replay Buffer & Paired-Bootstrap Promotion Gate.
+
+The ``distillation`` export stores teacher text completions for response-level SFT. It does
+not contain teacher logits and cannot support logit-level distillation.
+"""
 
 from __future__ import annotations
 
@@ -32,7 +36,8 @@ class ContinualFlywheel:
     def __init__(self, seed: int = 42) -> None:
         self._records: list[FlywheelRecord] = []
         self._anchor_records: list[FlywheelRecord] = []
-        self._rng = random.Random(seed)
+        # Deterministic sampling, not used for security.
+        self._rng = random.Random(seed)  # nosec B311
 
     def add_anchor(self, record: FlywheelRecord) -> None:
         self._anchor_records.append(record)
@@ -98,7 +103,7 @@ class ContinualFlywheel:
                         "domain": rec.domain,
                         "task_id": rec.task_id,
                     }
-                else:  # sft or distillation
+                else:  # sft or distillation (response-level SFT on teacher text, not logits)
                     row = {
                         "prompt": rec.prompt,
                         "completion": rec.teacher_output,

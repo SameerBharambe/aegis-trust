@@ -2,9 +2,10 @@ name: AegisTrust CI & DevSecOps
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,12 +39,41 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
       - run: uv venv --python 3.12 && uv pip install -e ".[dev]"
+      - name: Install optional document parsers and tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr
+          uv pip install -e ".[dev,documents]"
       - name: Pytest suite with coverage
         run: uv run pytest -v --cov=aegis_trust --cov-report=term-missing
       - name: Reproducible gateway benchmark
         run: uv run python benchmarks/run_bench.py
       - name: Hybrid RAG ablation benchmark
         run: uv run python benchmarks/run_rag_ablation.py
+
+  frontend:
+    name: Frontend Typecheck, Lint & Build
+    needs: lint-and-sast
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+      - name: Production build
+        working-directory: frontend
+        run: npm run build
 
   container-smoke:
     name: Non-Root Container Build

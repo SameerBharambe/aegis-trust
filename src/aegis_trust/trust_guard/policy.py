@@ -116,7 +116,10 @@ class ProvenanceSigner:
     """Signs and verifies tamper-evident provenance manifests for outputs."""
 
     def __init__(
-        self, signing_secret: str = "aegis-dev-ephemeral-key", policy_version: str = "1.0.0"
+        self,
+        # Dev default only; production deployments must pass an env-backed secret.
+        signing_secret: str = "aegis-dev-ephemeral-key",  # nosec B107
+        policy_version: str = "1.0.0",
     ) -> None:
         self._key = signing_secret.encode("utf-8")
         self.policy_version = policy_version

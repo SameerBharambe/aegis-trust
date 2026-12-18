@@ -160,6 +160,22 @@ class RadixPrefixRouter:
             if worker and worker.active_requests > 0:
                 worker.active_requests -= 1
 
+    def fingerprint(self) -> str:
+        """Stable hash of router configuration and registered worker identities."""
+        import json
+
+        with self._lock:
+            config = {
+                "block_size": self.block_size,
+                "max_affinity_per_node": self.max_affinity_per_node,
+                "workers": sorted(
+                    (worker_id, worker.tier, worker.endpoint)
+                    for worker_id, worker in self._workers.items()
+                ),
+            }
+        payload = json.dumps(config, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
     def stats(self) -> dict[str, dict]:
         with self._lock:
             return {

@@ -3,8 +3,171 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --bg: 9 9 11;
+    --surface: 17 17 20;
+    --surface-2: 22 22 26;
+    --surface-3: 28 28 33;
+    --line: 39 39 42;
+    --line-strong: 63 63 70;
+    --ink: 250 250 250;
+    --muted: 161 161 170;
+    --faint: 113 113 122;
+    --code: 12 12 15;
+    --grid-line: 255 255 255;
+    --emerald: 16 185 129;
+    --amber: 245 158 11;
+    --cyan: 6 182 212;
+    --violet: 139 92 246;
+    --rose: 244 63 94;
+    color-scheme: dark;
+  }
+
+  html[data-theme="light"] {
+    --bg: 250 250 250;
+    --surface: 255 255 255;
+    --surface-2: 244 244 245;
+    --surface-3: 235 235 239;
+    --line: 228 228 231;
+    --line-strong: 212 212 216;
+    --ink: 9 9 11;
+    --muted: 82 82 91;
+    --faint: 113 113 122;
+    --code: 244 244 245;
+    --grid-line: 9 9 11;
+    /* Darker semantic accents keep 10–12px labels readable on light surfaces. */
+    --emerald: 5 150 105;
+    --amber: 180 83 9;
+    --cyan: 14 116 144;
+    --violet: 109 40 217;
+    --rose: 190 18 60;
+    color-scheme: light;
+  }
+
+  * {
+    border-color: rgb(var(--line));
+  }
+
+  html {
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
   body {
-    background-color: #0b0f19;
-    color: #f1f5f9;
+    margin: 0;
+    min-width: 320px;
+    background-color: rgb(var(--bg));
+    color: rgb(var(--ink));
+    font-family:
+      "Inter", "Geist", "SF Pro Display", "SF Pro Text", system-ui, -apple-system,
+      BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background: rgba(16, 185, 129, 0.28);
+    color: rgb(var(--ink));
+  }
+
+  :focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 2px;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  select {
+    color-scheme: inherit;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--line-strong));
+    border: 2px solid rgb(var(--bg));
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--faint));
+  }
+}
+
+@layer components {
+  .aegis-grid {
+    background-image:
+      linear-gradient(to right, rgb(var(--grid-line) / 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--grid-line) / 0.055) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  .aegis-grid-fine {
+    background-image:
+      linear-gradient(to right, rgb(var(--grid-line) / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--grid-line) / 0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .aegis-mask-fade {
+    mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 100%);
+  }
+
+  .aegis-mask-center {
+    mask-image: radial-gradient(ellipse 70% 65% at 50% 35%, black 35%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 35%, black 35%, transparent 100%);
+  }
+
+  .aegis-terminal {
+    background-image: linear-gradient(
+      180deg,
+      rgb(var(--grid-line) / 0.035) 0%,
+      transparent 22%
+    );
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }
